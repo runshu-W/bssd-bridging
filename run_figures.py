@@ -1,5 +1,7 @@
-"""Regenerate Figure 1 (PPoS vs sample size, three endpoints, analytic -> smooth)
-and Figure 2 (case studies: n vs w). Okabe-Ito CVD-safe pair."""
+"""Regenerate Supplementary Figure S2 (success probability vs sample size, three
+endpoints, analytic -> smooth), Supplementary Figure S3 (conditional case-study
+curves), and main-text Figure 3 (power-calibrated case studies with alpha-budget
+points). Okabe-Ito CVD-safe palette."""
 import numpy as np
 from scipy.stats import norm
 import matplotlib
@@ -84,7 +86,7 @@ axes[0].legend(frameon=False, loc="lower right", fontsize=7.5)
 fig.tight_layout()
 fig.savefig("figures/simulation.png", bbox_inches="tight")
 plt.close(fig)
-print("figure 1 written")
+print("Supplementary Figure S2 (simulation.png) written")
 
 # ---------------- Figure 2: case studies, n vs w ----------------
 cases = []
@@ -141,41 +143,40 @@ for ax, cfg, letter in zip(axes, allcases, "ABC"):
     print(f"{cfg['name']}: n(0)={ns[0]}, n(0.5)={ns[list(wgrid).index(0.5)]}")
 fig.tight_layout()
 fig.savefig("figures/Casestudy_conditional.png", bbox_inches="tight")
-print("3-panel conditional-criterion figure written (Supplement Fig S2)")
+print("Supplementary Figure S3 (Casestudy_conditional.png) written")
 
 
-# ============ NEW main Figure 4: power-calibrated designs under the alpha-budget ============
+# ============ main power-calibrated case-study figure (alpha-budget designs) ============
+# every plotted and reported point uses the EXACT search find_n_power from the
+# reference module (bisection bound + full scan + exhaustive fallback)
 from bssd_bridging import find_n_power
-
-def npow_fast(da, pw, s2f, pr, ds, eta=0.95, nmin=5, nmax=500000):
-    """Bisection + local downward check (used for plotting speed; the exact
-    find_n_power in bssd_bridging is used to verify reported points)."""
-    def powr(n):
-        s2 = s2f(n); b = rejection_boundary(s2, pr, ds, eta)
-        return 1 - norm.cdf((b - da) / np.sqrt(s2))
-    lo, hi = nmin, nmax
-    while hi - lo > 1:
-        m = (lo + hi) // 2
-        if powr(m) >= pw: hi = m
-        else: lo = m
-    while hi - 1 >= nmin and powr(hi - 1) >= pw: hi -= 1
-    return hi
 
 def alpha_at(pr, n, s2f, ds, eta=0.95):
     s2 = s2f(n); b = rejection_boundary(s2, pr, ds, eta)
     return 1 - norm.cdf((b - ds) / np.sqrt(s2))
 
-def budget_point(amax, da, s2f, mk, ds, eta=0.95):
-    def a_at(w):
-        n = npow_fast(da, 0.8, s2f, mk(w), ds, eta)
-        return alpha_at(mk(w), n, s2f, ds, eta), n
-    if a_at(1.0)[0] <= amax: return 1.0, a_at(1.0)[1]
-    lo, hi = 0.0, 1.0
-    for _ in range(22):
-        m = (lo + hi) / 2
-        if a_at(m)[0] <= amax: lo = m
+def budget_point(amax, da, s2f, mk, ds, eta=0.95, grid=101, refine=30):
+    """w* = sup{w: alpha(w, n_pow(w)) <= amax} via dense global scan over w
+    plus local refinement -- the composite map is not assumed monotone."""
+    def feasible(w):
+        n = find_n_power(da, 0.8, s2f, mk(w), ds, eta)
+        return alpha_at(mk(w), n, s2f, ds, eta) <= amax, n
+    ws = np.linspace(0.0, 1.0, grid)
+    fs = [feasible(w)[0] for w in ws]
+    trans = sum(1 for a, b in zip(fs[:-1], fs[1:]) if a != b)
+    if trans > 1:
+        print(f"  [budget_point] WARNING: {trans} feasibility transitions")
+    if not any(fs):
+        return None, None
+    i = max(j for j, f in enumerate(fs) if f)
+    if i == grid - 1:
+        return 1.0, feasible(1.0)[1]
+    lo, hi = ws[i], ws[i + 1]
+    for _ in range(refine):
+        m = 0.5 * (lo + hi)
+        if feasible(m)[0]: lo = m
         else: hi = m
-    return lo, a_at(lo)[1]
+    return lo, feasible(lo)[1]
 
 panels = []
 for cfg in cases:  # olmesartan, sitagliptin (power-calibrated at 80% power at dv)
@@ -198,7 +199,8 @@ panels.append(dict(name=cfg_s["name"], mk=mks_, s2=cfg_s["s2"], ds=cfg_s["dstar"
 wgrid_pc = np.round(np.arange(0.0, 0.601, 0.05), 3)
 fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.4))
 for ax, P, letter in zip(axes, panels, "ABC"):
-    ns = [npow_fast(P["da"], 0.8, P["s2"], P["mk"](w), P["ds"]) for w in wgrid_pc]
+    ns = [find_n_power(P["da"], 0.8, P["s2"], P["mk"](w), P["ds"], 0.95)
+          for w in wgrid_pc]
     ax.plot(wgrid_pc, ns, color=BLUE, lw=2, marker="o", ms=3.5,
             label="power-calibrated $n_{\\mathrm{pow}}(w)$")
     ws, nb = budget_point(0.075, P["da"], P["s2"], P["mk"], P["ds"])
@@ -217,4 +219,4 @@ for ax, P, letter in zip(axes, panels, "ABC"):
 axes[0].legend(frameon=False, fontsize=7, loc="lower left")
 fig.tight_layout()
 fig.savefig("figures/Casestudy.png", bbox_inches="tight")
-print("NEW power-calibrated case-study figure written")
+print("main-text Figure 3 (Casestudy.png) written")

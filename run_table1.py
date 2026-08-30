@@ -3,10 +3,10 @@
 Outputs:
   - main-text Table 2 : power-calibrated designs (recommended) + joint
                         alpha-budget solutions  w* = sup{w: alpha(w, n_pow(w)) <= a_max}
-  - main-text Table 3 : conditional-criterion (exploratory) grid
-  - Supp.  Table S1   : full power/PPoS grid for the conditional criterion
-  - Supp.  Table S3   : tau sensitivity (conditional and power-calibrated/joint)
-  - Supp.  Table S4   : conditional-criterion detail at dv=0.50, eta=0.95
+  - Supp.  Table S2   : conditional-criterion (exploratory) grid
+  - Supp.  Table S3   : full power/PPoS grid for the conditional criterion
+  - Supp.  Table S4   : tau sensitivity (conditional and power-calibrated/joint)
+  - Supp.  Table S5   : conditional-criterion detail at dv=0.50, eta=0.95
 Also verifies monotonicity of the posterior probability in delta_hat across
 all weights used and a range of sample sizes.
 """
@@ -43,20 +43,38 @@ def alpha_of(pr, n, s2f=s2_of_n, ds=delta_star, eta=0.95):
     return 1 - norm.cdf((b - ds) / np.sqrt(s2))
 
 def joint_budget(amax, da=delta1, s2f=s2_of_n, mkp=mk, ds=delta_star,
-                 eta=0.95, pw=0.8, iters=30):
-    def a_at(w):
+                 eta=0.95, pw=0.8, grid=201, refine=40, verbose=False):
+    """w* = sup{w : alpha(w, n_pow(w)) <= amax}, solved WITHOUT assuming the
+    composite map w -> alpha(w, n_pow(w)) is monotone (n_pow is an integer
+    step function, so global monotonicity is not guaranteed): a dense global
+    scan over w in [0, 1] locates the largest feasible grid point, then
+    bisection refines the boundary inside the adjacent grid interval.
+    The number of feasible/infeasible transitions along the grid is checked
+    and reported if it exceeds one (a monotonicity diagnostic)."""
+    def feasible(w):
         n = find_n_power(da, pw, s2f, mkp(w), ds, eta)
-        return alpha_of(mkp(w), n, s2f, ds, eta), n
-    if a_at(1.0)[0] <= amax:
-        return 1.0, a_at(1.0)[1]
-    lo, hi = 0.0, 1.0
-    for _ in range(iters):
+        return alpha_of(mkp(w), n, s2f, ds, eta) <= amax, n
+    ws = np.linspace(0.0, 1.0, grid)
+    fs = [feasible(w)[0] for w in ws]
+    trans = sum(1 for a, b in zip(fs[:-1], fs[1:]) if a != b)
+    if trans > 1:
+        print(f"  [joint_budget] WARNING: {trans} feasibility transitions "
+              f"over the w-grid (composite map non-monotone here)")
+    elif verbose:
+        print(f"  [joint_budget] feasibility transitions on grid: {trans}")
+    if not any(fs):
+        return None, None
+    i = max(j for j, f in enumerate(fs) if f)
+    if i == grid - 1:
+        return 1.0, feasible(1.0)[1]
+    lo, hi = ws[i], ws[i + 1]
+    for _ in range(refine):
         m = 0.5 * (lo + hi)
-        if a_at(m)[0] <= amax:
+        if feasible(m)[0]:
             lo = m
         else:
             hi = m
-    return lo, a_at(lo)[1]
+    return lo, feasible(lo)[1]
 
 # ---------------- main-text Table 2 ----------------
 print("\n=== main-text Table 2: power-calibrated designs (80% power at delta1) ===")
@@ -66,12 +84,12 @@ for w in W_GRID:
     pp = ppos(n, s2_of_n, mk(w), delta_star, 0.95, delta1, v_g)
     print(f"w={w:4}: n_pow={n:4d}  alpha={a:.3f}  PPoS={pp:.3f}")
 for amax in (0.075, 0.10):
-    ws, nw = joint_budget(amax)
+    ws, nw = joint_budget(amax, verbose=True)
     print(f"joint budget alpha_max={amax}: w*={ws:.3f}  n={nw}  "
           f"alpha={alpha_of(mk(ws), nw):.3f}")
 
-# ---------------- main-text Table 3 (conditional, exploratory) ----------------
-print("\n=== main-text Table 3: conditional criterion (exploratory) ===")
+# ---------------- Supp. Table S2 (conditional, exploratory) ----------------
+print("\n=== Supp. Table S2: conditional criterion (exploratory) ===")
 for dv in DV_GRID:
     for eta in ETA_GRID:
         row_n, row_a = [], []
@@ -81,8 +99,8 @@ for dv in DV_GRID:
             row_a.append(round(float(alpha_of(mk(w), n, eta=eta)), 3))
         print(f"dv={dv:.2f} eta={eta:.2f} | n: {row_n} | alpha: {row_a}")
 
-# ---------------- Supp. Table S1 (full grid) ----------------
-print("\n=== Supp. Table S1: power at delta1 and PPoS (conditional grid) ===")
+# ---------------- Supp. Table S3 (full grid) ----------------
+print("\n=== Supp. Table S3: power at delta1 and PPoS (conditional grid) ===")
 for dv in DV_GRID:
     for eta in ETA_GRID:
         pws, pps = [], []
@@ -95,8 +113,8 @@ for dv in DV_GRID:
                                   delta1, v_g), 2))
         print(f"dv={dv:.2f} eta={eta:.2f} | power@d1: {pws} | PPoS: {pps}")
 
-# ---------------- Supp. Table S4 (conditional detail) ----------------
-print("\n=== Supp. Table S4: conditional detail (dv=0.50, eta=0.95) ===")
+# ---------------- Supp. Table S5 (conditional detail) ----------------
+print("\n=== Supp. Table S5: conditional detail (dv=0.50, eta=0.95) ===")
 for w in W_GRID:
     n = find_n(0.50, s2_of_n, mk(w), delta_star, 0.95)
     oc = type1_power(n, s2_of_n, mk(w), delta_star, 0.95,
@@ -105,8 +123,8 @@ for w in W_GRID:
     print(f"w={w:4}: n={n:3d}  boundary={oc['boundary']:.4f}  "
           f"alpha={oc['alpha']:.3f}  pow@d1={oc['pow_d1']:.3f}  PPoS={pp:.3f}")
 
-# ---------------- Supp. Table S3 (tau sensitivity) ----------------
-print("\n=== Supp. Table S3: tau sensitivity ===")
+# ---------------- Supp. Table S4 (tau sensitivity) ----------------
+print("\n=== Supp. Table S4: tau sensitivity ===")
 print("tau   | conditional (dv=.5,eta=.95,w=.5): n, alpha | "
       "power-calibrated w=.5: n, alpha | joint (amax=.075): w*, n")
 for t in (0.10, 0.15, 0.25, 0.35, 0.50):

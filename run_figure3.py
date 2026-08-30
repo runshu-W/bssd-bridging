@@ -1,13 +1,13 @@
-"""New Figure 3: behaviour of the robust mixture posterior under prior--data
-conflict. Settings of Table 3 (dv=0.50, eta=0.95, w=0.5 design, n=63)."""
+"""Main-text Figure 1: behaviour of the robust mixture posterior under prior--data
+conflict. Settings of Supp. Table S5 (dv=0.50, eta=0.95, w=0.5 design, n=63)."""
 import numpy as np
 from scipy.stats import norm
 import matplotlib
+import os
+os.makedirs("figures", exist_ok=True)
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from bssd_bridging import MixPrior
-import os
-os.makedirs("figures", exist_ok=True)
 
 BLUE = "#0072B2"; VERM = "#D55E00"; GREEN = "#009E73"; GRAY = "#888888"
 
@@ -63,7 +63,7 @@ ax.legend(frameon=False, fontsize=7.5, loc="upper left")
 
 fig.tight_layout()
 fig.savefig("figures/conflict.png", bbox_inches="tight")
-print("figure 3 written")
+print("main-text Figure 1 (conflict.png) written")
 # spot values for the text
 for x in [0.0, 0.25, 0.5]:
     print(f"dhat={x}: wtilde={wtilde(np.array([x]), 0.5)[0]:.3f}")

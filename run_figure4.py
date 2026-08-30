@@ -1,4 +1,4 @@
-"""New PoS-comparison figure: probability of declaring consistency vs local
+"""Main-text Figure 2: probability of declaring consistency vs local
 sample size, for the established methods and the proposed Bayesian rule.
 
 Panel A: truth = delta1 (consistent local effect)  -> want HIGH
@@ -10,11 +10,11 @@ analytically through its posterior-threshold rejection boundary."""
 import numpy as np
 from scipy.stats import norm
 import matplotlib
+import os
+os.makedirs("figures", exist_ok=True)
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from bssd_bridging import MixPrior, rejection_boundary
-import os
-os.makedirs("figures", exist_ok=True)
 
 BLUE = "#0072B2"    # proposed (Bayesian mixture)
 VERM = "#D55E00"    # MHLW Method I
@@ -87,7 +87,7 @@ axes[1].axhline(0.5, color="#999999", lw=0.8, ls=":")
 axes[0].legend(frameon=False, fontsize=6.8, loc="lower right")
 fig.tight_layout()
 fig.savefig("figures/pos_compare.png", bbox_inches="tight")
-print("figure written")
+print("main-text Figure 2 (pos_compare.png) written")
 
 # spot values for the text
 for truth, label in [(delta1, "at delta1"), (dstar, "at margin")]:

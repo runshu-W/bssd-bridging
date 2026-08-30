@@ -49,14 +49,23 @@ class MixPrior:
 def posterior_prob(delta_hat, s2, prior: MixPrior, delta_star):
     """P(delta2 > delta_star | delta2_hat), analytic. Vectorised in delta_hat."""
     delta_hat = np.asarray(delta_hat, dtype=float)
-    # updated weights via prior-predictive densities
-    dens_g = _phi(delta_hat, prior.m_g, np.sqrt(prior.v_g + s2))
-    dens_f = _phi(delta_hat, prior.m_f, np.sqrt(prior.v_f + s2))
-    wg = prior.w * dens_g
-    wf = (1.0 - prior.w) * dens_f
-    tot = wg + wf
-    # guard: if both densities underflow, fall back to prior weights
-    wt = np.where(tot > 0, wg / np.where(tot > 0, tot, 1.0), prior.w)
+    # updated weights via prior-predictive (marginal) densities, computed in
+    # log space (logsumexp normalisation) so that simultaneous underflow of
+    # both densities cannot occur and no fallback is needed
+    if prior.w >= 1.0:
+        wt = np.ones_like(delta_hat)
+    elif prior.w <= 0.0:
+        wt = np.zeros_like(delta_hat)
+    else:
+        sg = np.sqrt(prior.v_g + s2)
+        sf = np.sqrt(prior.v_f + s2)
+        la = np.log(prior.w) - 0.5 * ((delta_hat - prior.m_g) / sg) ** 2 \
+            - np.log(sg)
+        lb = np.log1p(-prior.w) - 0.5 * ((delta_hat - prior.m_f) / sf) ** 2 \
+            - np.log(sf)
+        m = np.maximum(la, lb)
+        ea, eb = np.exp(la - m), np.exp(lb - m)
+        wt = ea / (ea + eb)
     # component posteriors
     def comp(m, v):
         prec = 1.0 / s2 + 1.0 / v
@@ -126,13 +135,31 @@ def find_n_power(delta_a, power_target, s2_of_n, prior: MixPrior, delta_star,
     return hi
 
 
-def rejection_boundary(s2, prior: MixPrior, delta_star, eta,
-                       lo=-50.0, hi=50.0, tol=1e-10):
+def rejection_boundary(s2, prior: MixPrior, delta_star, eta, tol=1e-10):
     """Smallest delta_hat with posterior_prob >= eta (posterior prob is
-    monotone increasing in delta_hat for these priors; verified on a grid)."""
-    flo = posterior_prob(lo, s2, prior, delta_star)
-    fhi = posterior_prob(hi, s2, prior, delta_star)
-    assert flo < eta < fhi, "boundary outside bracket"
+    monotone increasing in delta_hat for these priors; verified on a grid).
+    The initial bracket is scaled to the problem and expanded geometrically
+    until it straddles eta, so the routine is not tied to any fixed range."""
+    span = 50.0 * max(1.0, np.sqrt(s2), np.sqrt(prior.v_g), abs(prior.m_g),
+                      abs(prior.m_f), abs(delta_star))
+    lo, hi = delta_star - span, delta_star + span
+    for _ in range(60):
+        if posterior_prob(lo, s2, prior, delta_star) < eta:
+            break
+        span *= 2.0
+        lo = delta_star - span
+    else:
+        raise ValueError("posterior probability stays >= eta over the whole "
+                         "searched range: the criterion is degenerate (the "
+                         "prior alone satisfies it)")
+    for _ in range(60):
+        if posterior_prob(hi, s2, prior, delta_star) >= eta:
+            break
+        span *= 2.0
+        hi = delta_star + span
+    else:
+        raise ValueError("posterior probability stays < eta over the whole "
+                         "searched range: no rejection boundary exists")
     while hi - lo > tol:
         mid = 0.5 * (lo + hi)
         if posterior_prob(mid, s2, prior, delta_star) >= eta:
