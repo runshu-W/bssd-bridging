@@ -123,3 +123,14 @@ for t in (0.10, 0.15, 0.25, 0.35, 0.50):
     ws, nw = joint_budget(0.075, mkp=mkt)
     print(f"{t:.2f} | {nc:3d}, {ac:.3f} | {npw:4d}, {apw:.3f} | "
           f"{ws:.3f}, {nw}")
+
+# ---------------- Supp. Sec. S3: sensitivity to the foreign estimate ----------
+print("\n=== sensitivity to the foreign estimate (95% CI lower bound) ===")
+for d1x, tag in [(delta1, "point estimate"),
+                 (delta1 - 1.96 * np.sqrt(se1sq), "95% CI lower bound")]:
+    dsx = pi_frac * d1x
+    mkx = lambda w, c=d1x: MixPrior(w, m_f, v_f, c, se1sq + tau**2)
+    npw = find_n_power(d1x, 0.8, s2_of_n, mkx(0.5), dsx, 0.95)
+    ws, nw, _ = jb_core(0.075, d1x, 0.8, s2_of_n, mkx, dsx, 0.95, grid=101)
+    print(f"delta1={d1x:.3f} ({tag}): margin={dsx:.3f}  "
+          f"n_pow(w=0.5)={npw}  joint w*={ws:.3f}, n={nw}")
