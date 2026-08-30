@@ -118,6 +118,7 @@ vgs = se1s**2 + (0.25 * th1)**2
 th2_obs = -np.log(0.68)
 se2_obs = (np.log(0.93) - np.log(0.50)) / (2 * 1.96)
 for w, tag in [(0.0, "standalone"), (0.136, "budget weight w*"),
+               (0.079, "budget re-imposed at the actual 180-event level"),
                (0.5, "unconstrained, exceeds budget -- reference only")]:
     prs = MixPrior(w, 0.0, 10.0, th1, vgs)
     val = _pp(th2_obs, se2_obs**2, prs, 0.5 * th1)
