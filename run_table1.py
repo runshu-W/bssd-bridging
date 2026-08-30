@@ -13,7 +13,8 @@ all weights used and a range of sample sizes.
 import numpy as np
 from scipy.stats import norm
 from bssd_bridging import (MixPrior, find_n, find_n_power, type1_power, ppos,
-                           rejection_boundary, check_monotone)
+                           rejection_boundary, check_monotone,
+                           joint_budget as jb_core)
 
 # ---------------- design settings (main-text Section 3.1) ----------------
 sigma = 1.0
@@ -43,38 +44,16 @@ def alpha_of(pr, n, s2f=s2_of_n, ds=delta_star, eta=0.95):
     return 1 - norm.cdf((b - ds) / np.sqrt(s2))
 
 def joint_budget(amax, da=delta1, s2f=s2_of_n, mkp=mk, ds=delta_star,
-                 eta=0.95, pw=0.8, grid=201, refine=40, verbose=False):
-    """w* = sup{w : alpha(w, n_pow(w)) <= amax}, solved WITHOUT assuming the
-    composite map w -> alpha(w, n_pow(w)) is monotone (n_pow is an integer
-    step function, so global monotonicity is not guaranteed): a dense global
-    scan over w in [0, 1] locates the largest feasible grid point, then
-    bisection refines the boundary inside the adjacent grid interval.
-    The number of feasible/infeasible transitions along the grid is checked
-    and reported if it exceeds one (a monotonicity diagnostic)."""
-    def feasible(w):
-        n = find_n_power(da, pw, s2f, mkp(w), ds, eta)
-        return alpha_of(mkp(w), n, s2f, ds, eta) <= amax, n
-    ws = np.linspace(0.0, 1.0, grid)
-    fs = [feasible(w)[0] for w in ws]
-    trans = sum(1 for a, b in zip(fs[:-1], fs[1:]) if a != b)
+                 eta=0.95, pw=0.8, grid=201, verbose=False):
+    """Thin wrapper around the core-module joint_budget (single production
+    implementation shared by tables, figures, and tests)."""
+    ws, nw, trans = jb_core(amax, da, pw, s2f, mkp, ds, eta, grid=grid)
     if trans > 1:
         print(f"  [joint_budget] WARNING: {trans} feasibility transitions "
               f"over the w-grid (composite map non-monotone here)")
     elif verbose:
         print(f"  [joint_budget] feasibility transitions on grid: {trans}")
-    if not any(fs):
-        return None, None
-    i = max(j for j, f in enumerate(fs) if f)
-    if i == grid - 1:
-        return 1.0, feasible(1.0)[1]
-    lo, hi = ws[i], ws[i + 1]
-    for _ in range(refine):
-        m = 0.5 * (lo + hi)
-        if feasible(m)[0]:
-            lo = m
-        else:
-            hi = m
-    return lo, feasible(lo)[1]
+    return ws, nw
 
 # ---------------- main-text Table 2 ----------------
 print("\n=== main-text Table 2: power-calibrated designs (80% power at delta1) ===")
@@ -87,6 +66,13 @@ for amax in (0.075, 0.10):
     ws, nw = joint_budget(amax, verbose=True)
     print(f"joint budget alpha_max={amax}: w*={ws:.3f}  n={nw}  "
           f"alpha={alpha_of(mk(ws), nw):.3f}")
+
+# grid-stability check for the dense-grid approximation (main scenario):
+# the located w* must agree across grid resolutions
+print("\ngrid stability of w* (alpha_max=0.075):")
+for g in (101, 201, 401):
+    ws, nw = joint_budget(0.075, grid=g)
+    print(f"  grid={g:4d}: w*={ws:.4f}  n={nw}")
 
 # ---------------- Supp. Table S2 (conditional, exploratory) ----------------
 print("\n=== Supp. Table S2: conditional criterion (exploratory) ===")

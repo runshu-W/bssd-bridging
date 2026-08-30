@@ -127,6 +127,63 @@ def find_D(design_lambda, prior: GammaMixPrior, lambda_star, eta,
     return hi
 
 
+def _u_boundary(D, prior: GammaMixPrior, lambda_star, eta, tol=1e-10):
+    """Smallest exposure u with P(lambda < lambda_star | D, u) >= eta.
+    The posterior probability is increasing in u (more exposure per event
+    means a smaller estimated hazard), so the boundary is well defined."""
+    lo, hi = 1e-12, max(1.0, 10.0 * D / lambda_star)
+    for _ in range(200):
+        if posterior_prob_surv(D, hi, prior, lambda_star) >= eta:
+            break
+        hi *= 2.0
+    else:
+        raise ValueError("success region not reached over the searched range")
+    while hi - lo > tol * max(1.0, hi):
+        mid = 0.5 * (lo + hi)
+        if posterior_prob_surv(D, mid, prior, lambda_star) >= eta:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def power_exact(D, prior: GammaMixPrior, lambda_star, eta, lambda_truth):
+    """Exact rejection probability at true hazard ratio lambda_truth for a
+    single-arm design that follows all D patients to the event (complete
+    follow-up), so that U | lambda ~ Gamma(D, rate lambda). Success is
+    monotone in U, hence power = P(U > u*(D))."""
+    u_star = _u_boundary(D, prior, lambda_star, eta)
+    return float(gamma_dist.sf(u_star, D, scale=1.0 / lambda_truth))
+
+
+def find_D_power(lambda_a, power_target, prior: GammaMixPrior, lambda_star,
+                 eta, D_min=1, D_max=100000):
+    """EXACT power-calibrated event count (the survival analogue of Eq. 11
+    of the main text): smallest D such that the exact rejection probability
+    at the assumed true hazard ratio lambda_a reaches power_target. Same
+    exact-minimum search pattern as everywhere else (bisection bound + full
+    scan below + exhaustive fallback; no monotonicity in D assumed)."""
+    pw = lambda D: power_exact(D, prior, lambda_star, eta, lambda_a)
+    lo, hi = D_min, D_max
+    if pw(lo) >= power_target:
+        return lo
+    if pw(hi) < power_target:
+        for D in range(D_min, D_max + 1):
+            if pw(D) >= power_target:
+                return D
+        return None
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if pw(mid) >= power_target:
+            hi = mid
+        else:
+            lo = mid
+    for D in range(D_min, hi):
+        if pw(D) >= power_target:
+            return D
+    return hi
+
+
 def find_D_normal_approx(design_lambda, lambda1, s1sq, tausq, w, lambda_star,
                          eta, v_f=10.0):
     """One-sample normal-approximation counterpart on the theta = -log(lambda)
@@ -162,6 +219,19 @@ if __name__ == "__main__":
                                       tau ** 2, wv, lambda_star, eta, v_f)
         print(f"w={wv:3}: exact D = {D_exact:4d}   "
               f"normal-approx (1/D scale) D = {D_norm:4d}")
+
+    # EXACT power-calibrated counterpart (Eq. 11 analogue): smallest D with
+    # 80% exact power at the assumed truth lambda_a = design value, under
+    # complete follow-up (U | lambda ~ Gamma(D, lambda)); realized type I
+    # error at the margin = P(U > u* | lambda = lambda*)
+    print("\nexact power-calibrated designs (80% power at the design value):")
+    for wv in (0.0, 0.5, 1.0):
+        pr = make_prior(wv, lambda1, s1 ** 2, tau ** 2, v_f)
+        D_pow = find_D_power(design_lambda, 0.8, pr, lambda_star, eta)
+        u_star = _u_boundary(D_pow, pr, lambda_star, eta)
+        alpha = float(gamma_dist.sf(u_star, D_pow, scale=1.0 / lambda_star))
+        print(f"w={wv:3}: exact D_pow = {D_pow:4d}   realized alpha at margin"
+              f" = {alpha:.3f}")
 
     # small-event regime: a weaker retention fraction (pi = 0.25) moves the
     # margin towards 1 and shrinks the required event count into the range

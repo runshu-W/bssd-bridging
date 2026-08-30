@@ -148,35 +148,16 @@ print("Supplementary Figure S3 (Casestudy_conditional.png) written")
 
 # ============ main power-calibrated case-study figure (alpha-budget designs) ============
 # every plotted and reported point uses the EXACT search find_n_power from the
-# reference module (bisection bound + full scan + exhaustive fallback)
-from bssd_bridging import find_n_power
+# reference module; the budget point uses the single production joint_budget
+# implementation from the core module (shared with run_table1 and the tests)
+from bssd_bridging import find_n_power, joint_budget
 
-def alpha_at(pr, n, s2f, ds, eta=0.95):
-    s2 = s2f(n); b = rejection_boundary(s2, pr, ds, eta)
-    return 1 - norm.cdf((b - ds) / np.sqrt(s2))
-
-def budget_point(amax, da, s2f, mk, ds, eta=0.95, grid=101, refine=30):
-    """w* = sup{w: alpha(w, n_pow(w)) <= amax} via dense global scan over w
-    plus local refinement -- the composite map is not assumed monotone."""
-    def feasible(w):
-        n = find_n_power(da, 0.8, s2f, mk(w), ds, eta)
-        return alpha_at(mk(w), n, s2f, ds, eta) <= amax, n
-    ws = np.linspace(0.0, 1.0, grid)
-    fs = [feasible(w)[0] for w in ws]
-    trans = sum(1 for a, b in zip(fs[:-1], fs[1:]) if a != b)
+def budget_point(amax, da, s2f, mk, ds, eta=0.95, grid=101):
+    ws, nb, trans = joint_budget(amax, da, 0.8, s2f, mk, ds, eta,
+                                 n_max=500000, grid=grid)
     if trans > 1:
         print(f"  [budget_point] WARNING: {trans} feasibility transitions")
-    if not any(fs):
-        return None, None
-    i = max(j for j, f in enumerate(fs) if f)
-    if i == grid - 1:
-        return 1.0, feasible(1.0)[1]
-    lo, hi = ws[i], ws[i + 1]
-    for _ in range(refine):
-        m = 0.5 * (lo + hi)
-        if feasible(m)[0]: lo = m
-        else: hi = m
-    return lo, feasible(lo)[1]
+    return ws, nb
 
 panels = []
 for cfg in cases:  # olmesartan, sitagliptin (power-calibrated at 80% power at dv)

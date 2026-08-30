@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from bssd_bridging import (MixPrior, posterior_prob, find_n, find_n_power,
                            rejection_boundary, type1_power, ppos,
-                           check_monotone)
+                           check_monotone, joint_budget)
 
 S2 = lambda n: 2.0 / n            # continuous endpoint, sigma = 1
 PRIOR = MixPrior(0.5, 0.0, 10.0, 0.5, 0.0725)   # main-text Section 3.1
@@ -113,29 +113,18 @@ def test_alpha_and_ppos_at_recommended_design():
 
 
 def test_joint_budget_matches_paper():
-    # global-scan version of w* = sup{w: alpha(w, n_pow(w)) <= 0.075}
-    def alpha_of(pr, n):
-        b = rejection_boundary(S2(n), pr, 0.25, 0.95)
-        from scipy.special import ndtr
-        return 1.0 - ndtr((b - 0.25) / np.sqrt(S2(n)))
-
-    def feasible(w):
-        pr = MixPrior(w, 0.0, 10.0, 0.5, 0.0725)
-        n = find_n_power(0.5, 0.8, S2, pr, 0.25, 0.95)
-        return alpha_of(pr, n) <= 0.075, n
-
-    ws = np.linspace(0.0, 1.0, 101)
-    fs = [feasible(w)[0] for w in ws]
-    i = max(j for j, f in enumerate(fs) if f)
-    lo, hi = ws[i], ws[i + 1]
-    for _ in range(25):
-        m = 0.5 * (lo + hi)
-        if feasible(m)[0]:
-            lo = m
-        else:
-            hi = m
-    assert abs(lo - 0.39) < 0.01
-    assert feasible(lo)[1] == 167
+    # calls the PRODUCTION joint_budget (shared by run_table1, run_figures)
+    mk = lambda w: MixPrior(w, 0.0, 10.0, 0.5, 0.0725)
+    ws, n, trans = joint_budget(0.075, 0.5, 0.8, S2, mk, 0.25, 0.95, grid=101)
+    assert abs(ws - 0.39) < 0.01
+    assert n == 167
+    assert trans == 1          # single feasibility transition in this scenario
+    # grid stability of the dense-grid approximation
+    ws2, n2, _ = joint_budget(0.075, 0.5, 0.8, S2, mk, 0.25, 0.95, grid=51)
+    assert abs(ws2 - ws) < 1e-6 and n2 == n
+    # at a generous budget the full-borrowing weight is admissible
+    ws3, n3, _ = joint_budget(0.10, 0.5, 0.8, S2, mk, 0.25, 0.95, grid=51)
+    assert ws3 == 1.0 and n3 == 161
 
 
 # ---------------- exact gamma survival model (Supplement S2) ----------------
@@ -162,6 +151,22 @@ def test_survival_exact_worked_example():
     assert got == {0.0: 210, 0.5: 110, 1.0: 100}     # Supplement S2 numbers
     assert find_D_normal_approx(design, lam1, s1 ** 2, tau ** 2, 0.5,
                                 star, 0.95) == 119
+
+
+def test_survival_exact_power_calibrated():
+    # exact Eq.-11 analogue under complete follow-up: U | lambda ~ Ga(D, lambda)
+    from survival_exact import make_prior, find_D_power, power_exact
+    lam1 = 0.69
+    s1 = (np.log(0.87) - np.log(0.55)) / (2 * 1.96)
+    tau = 0.25 * abs(np.log(lam1))
+    star, design = lam1 ** 0.5, lam1 ** 0.8
+    pr0 = make_prior(0.0, lam1, s1 ** 2, tau ** 2, 10.0)
+    D0 = find_D_power(design, 0.8, pr0, star, 0.95)
+    assert D0 == 499                       # matches 1/D normal formula ~499
+    assert power_exact(D0, pr0, star, 0.95, design) >= 0.8
+    assert power_exact(D0 - 1, pr0, star, 0.95, design) < 0.8   # minimality
+    pr5 = make_prior(0.5, lam1, s1 ** 2, tau ** 2, 10.0)
+    assert find_D_power(design, 0.8, pr5, star, 0.95) == 382
 
 
 def test_survival_exact_direction():

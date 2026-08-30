@@ -108,13 +108,17 @@ for w in [0.5, 0.0]:
     val = _pp(1.05, se_obs**2, prc, 0.5 * d1c)
     print(f"retrospective sitagliptin (w={w}): {float(val):.6f}")
 
-# sorafenib retrospective (Sec 4.3): observed Asia-Pacific HR 0.68 (0.50-0.93)
+# sorafenib retrospective (Sec 4.3): observed Asia-Pacific HR 0.68 (0.50-0.93).
+# The paper's HEADLINE analysis uses the budget-honouring weight w* = 0.136
+# (posterior 0.942 < eta: evidence strengthened, decision unchanged);
+# w = 0.5 EXCEEDS this case's alpha-budget and is shown for reference only.
 th1 = -np.log(0.69)
 se1s = (np.log(0.87) - np.log(0.55)) / (2 * 1.96)
 vgs = se1s**2 + (0.25 * th1)**2
 th2_obs = -np.log(0.68)
 se2_obs = (np.log(0.93) - np.log(0.50)) / (2 * 1.96)
-for w in [0.5, 0.0]:
+for w, tag in [(0.0, "standalone"), (0.136, "budget weight w*"),
+               (0.5, "unconstrained, exceeds budget -- reference only")]:
     prs = MixPrior(w, 0.0, 10.0, th1, vgs)
     val = _pp(th2_obs, se2_obs**2, prs, 0.5 * th1)
-    print(f"retrospective sorafenib (w={w}): {float(val):.6f}")
+    print(f"retrospective sorafenib (w={w}, {tag}): {float(val):.6f}")

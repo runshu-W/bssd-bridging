@@ -53,9 +53,9 @@ scripts (figures are written to `figures/`):
 | `run_figures.py` | Figure 3 (power-calibrated case studies with alpha-budget points: olmesartan, sitagliptin, sorafenib at 2:1 allocation), Supplementary Figures S2 (success probability by endpoint type) and S3 (conditional-criterion case curves) |
 | `run_figure3.py` | Figure 1 (dynamic borrowing under prior-data conflict) |
 | `run_figure4.py` | Figure 2 (probability of declaring consistency: proposed rule vs. established criteria, incl. the alpha-matched frequentist benchmark) |
-| `run_compare.py` | Table 3 (comparison with local significance, fixed-margin consistency test, MHLW Method I, alpha-matched benchmark) and the retrospective case-study posterior checks (sitagliptin; sorafenib 0.958 vs. 0.896) |
+| `run_compare.py` | Table 3 (comparison with local significance, fixed-margin consistency test, MHLW Method I, alpha-matched benchmark) and the retrospective case-study posterior checks (sitagliptin; sorafenib 0.896 standalone -> 0.942 at the budget weight w* = 0.136, with the over-budget w = 0.5 value 0.958 reported for reference only) |
 | `run_verify.py` | Supplementary verification against simulated individual-level trials (binary: 100,000 trials; survival: 20,000 trials with censoring, two-group Cox partial likelihood) |
-| `survival_exact.py` | Supplementary Section S2: exact gamma-mixture model for single-arm survival bridging (trigamma moment matching, U(D) = D/lambda design plug-in, worked example incl. the exact-vs-normal-approximation comparison) |
+| `survival_exact.py` | Supplementary Section S2: exact gamma-mixture model for single-arm survival bridging — trigamma moment matching, the conditional criterion via the U(D) = D/lambda plug-in, and the exact power-calibrated criterion under complete follow-up (U given lambda is Gamma(D, lambda); worked example incl. exact-vs-normal comparisons) |
 
 Each plotting script creates `figures/` if it does not exist, so a clean clone
 reproduces everything with no setup beyond `pip install -r requirements.txt`.
@@ -78,10 +78,15 @@ to obtain an upper bound, every candidate below it is scanned, and if the
 criterion fails at the top of the search range the code falls back to an
 exhaustive scan of the whole range before declaring the design infeasible.
 The joint alpha-budget weight `w* = sup{w : alpha(w, n_pow(w)) <= alpha_max}`
-is likewise solved by a dense global scan over `w` with local refinement --
-the composite map is a step function in `w` and is not assumed monotone; the
-scan also reports a diagnostic if it detects more than one feasibility
-transition.
+lives in the core module (`bssd_bridging.joint_budget`) and is the single
+implementation shared by the table scripts, the figure scripts, and the test
+suite. It is a **dense grid approximation with local refinement**, not an
+exact solver: the composite map is a step function in `w` and is not assumed
+monotone, the scan reports a diagnostic if it detects more than one
+feasibility transition, and a disconnected feasible interval narrower than
+the grid spacing could in principle be missed -- `run_table1.py` therefore
+verifies that grids of 101, 201, and 401 points locate the same `w*` for the
+main scenario, and the tests check 51 vs. 101.
 
 ## Model summary
 

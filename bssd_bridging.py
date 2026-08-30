@@ -169,6 +169,59 @@ def rejection_boundary(s2, prior: MixPrior, delta_star, eta, tol=1e-10):
     return hi
 
 
+def joint_budget(alpha_max, delta_a, power_target, s2_of_n, make_prior,
+                 delta_star, eta, n_min=2, n_max=100000, grid=201, refine=40):
+    """Joint alpha-budget weight of the paper (Section 2.3):
+
+        w* = sup{ w : alpha(w, n_pow(w)) <= alpha_max },
+
+    solved by a DENSE GRID APPROXIMATION WITH LOCAL REFINEMENT rather than
+    bisection: n_pow(w) is an integer step function, so the composite map
+    w -> alpha(w, n_pow(w)) is not assumed monotone. The scan locates the
+    largest feasible grid point and bisection then refines the boundary
+    inside the adjacent grid interval. This is a numerical approximation:
+    a disconnected feasible interval narrower than the grid spacing lying
+    above the located boundary would be missed, so callers should check
+    stability under different `grid` values (the released scripts verify
+    grid = 101 / 201 / 401 agree for every reported scenario).
+
+    make_prior: callable w -> MixPrior.
+    Returns (w_star, n_at_w_star, transitions), where `transitions` counts
+    feasible/infeasible switches along the grid -- a value above 1 flags a
+    non-monotone composite map. Returns (None, None, transitions) if no
+    weight is feasible.
+    """
+    def alpha_at(prior, n):
+        s2 = s2_of_n(n)
+        b = rejection_boundary(s2, prior, delta_star, eta)
+        return 1.0 - _Phi((b - delta_star) / np.sqrt(s2))
+
+    def feasible(w):
+        pr = make_prior(w)
+        n = find_n_power(delta_a, power_target, s2_of_n, pr, delta_star, eta,
+                         n_min, n_max)
+        if n is None:
+            return False, None
+        return alpha_at(pr, n) <= alpha_max, n
+
+    ws = np.linspace(0.0, 1.0, grid)
+    fs = [feasible(w)[0] for w in ws]
+    transitions = sum(1 for a, b in zip(fs[:-1], fs[1:]) if a != b)
+    if not any(fs):
+        return None, None, transitions
+    i = max(j for j, f in enumerate(fs) if f)
+    if i == grid - 1:
+        return 1.0, feasible(1.0)[1], transitions
+    lo, hi = ws[i], ws[i + 1]
+    for _ in range(refine):
+        m = 0.5 * (lo + hi)
+        if feasible(m)[0]:
+            lo = m
+        else:
+            hi = m
+    return lo, feasible(lo)[1], transitions
+
+
 def type1_power(n, s2_of_n, prior: MixPrior, delta_star, eta, delta_truths):
     """Frequentist operating characteristics of the Bayesian decision rule."""
     s2 = s2_of_n(n)
