@@ -1,87 +1,121 @@
-"""Regenerate Table 1 & 2: sample sizes and operating characteristics,
-continuous endpoint. All settings reported explicitly.
+"""Reproduce the main-text tables and the supplementary numerical tables.
 
-Informative component variance = SE^2(foreign) + tau^2, where tau is the
-anticipated between-region SD (robust-MAP-style heterogeneity discount).
+Outputs:
+  - main-text Table 2 : power-calibrated designs (recommended) + joint
+                        alpha-budget solutions  w* = sup{w: alpha(w, n_pow(w)) <= a_max}
+  - main-text Table 3 : conditional-criterion (exploratory) grid
+  - Supp.  Table S1   : full power/PPoS grid for the conditional criterion
+  - Supp.  Table S3   : tau sensitivity (conditional and power-calibrated/joint)
+  - Supp.  Table S4   : conditional-criterion detail at dv=0.50, eta=0.95
+Also verifies monotonicity of the posterior probability in delta_hat across
+all weights used and a range of sample sizes.
 """
 import numpy as np
-from scipy.stats import norm as _n
-from bssd_bridging import MixPrior, find_n, type1_power, ppos, check_monotone, posterior_prob
+from scipy.stats import norm
+from bssd_bridging import (MixPrior, find_n, find_n_power, type1_power, ppos,
+                           rejection_boundary, check_monotone)
 
-# ---------------- design settings (reported in the paper) ----------------
+# ---------------- design settings (main-text Section 3.1) ----------------
 sigma = 1.0
-delta1 = 0.5            # foreign (NTE) effect estimate
-n1 = 200                # foreign per-arm sample size
-se1sq = 2 * sigma**2 / n1     # 0.01
-tau = 0.25              # between-region heterogeneity SD
-v_g = se1sq + tau**2    # informative component variance
+delta1 = 0.5
+n1 = 200
+se1sq = 2 * sigma**2 / n1          # 0.01
+tau = 0.25
+v_g = se1sq + tau**2               # 0.0725
 pi_frac = 0.5
-delta_star = pi_frac * delta1   # consistency margin = 0.25
-m_f = 0.0               # weakly-informative centre (no local advantage)
-v_f = 10.0 * sigma**2
+delta_star = pi_frac * delta1      # 0.25
+m_f, v_f = 0.0, 10.0 * sigma**2
 s2_of_n = lambda n: 2 * sigma**2 / n
+ETA_GRID = [0.85, 0.90, 0.95]
+DV_GRID = [0.35, 0.50, 0.65]
+W_GRID = [0.0, 0.25, 0.5, 0.75, 1.0]
+mk = lambda w: MixPrior(w, m_f, v_f, delta1, v_g)
 
-design_values = [0.35, 0.50, 0.65]
-etas = [0.85, 0.90, 0.95]
-ws = [0.0, 0.5, 1.0]
+# ---------------- monotonicity verification (posterior prob in delta_hat) ---
+for w in W_GRID:
+    for n in (5, 20, 50, 200, 1000):
+        assert check_monotone(mk(w), s2_of_n(n), delta_star), (w, n)
+print("monotonicity in delta_hat verified for all weights x n in {5,20,50,200,1000}")
 
-for w in ws:
-    pr = MixPrior(w, m_f, v_f, delta1, v_g)
-    assert check_monotone(pr, s2_of_n(50), delta_star), f"non-monotone w={w}"
+def alpha_of(pr, n, s2f=s2_of_n, ds=delta_star, eta=0.95):
+    s2 = s2f(n)
+    b = rejection_boundary(s2, pr, ds, eta)
+    return 1 - norm.cdf((b - ds) / np.sqrt(s2))
 
-print(f"settings: sigma={sigma} delta1={delta1} n1={n1} se1sq={se1sq:.4f} "
-      f"tau={tau} v_g={v_g:.4f} pi={pi_frac} delta*={delta_star} m_f={m_f} v_f={v_f}")
-# prior prob of exceeding margin, per component / mixture
-pg = 1 - _n.cdf((delta_star - delta1) / np.sqrt(v_g))
-pf = 1 - _n.cdf((delta_star - m_f) / np.sqrt(v_f))
-print(f"prior P(delta2>delta*): informative={pg:.3f} vague={pf:.3f} "
-      f"mix(w=.5)={0.5*pg+0.5*pf:.3f}")
-print()
-
-print("=== Table 1: n and alpha by w ===")
-print("dv    eta  | n(0)  n(.5)  n(1) | a(0)   a(.5)  a(1)  | pow@d1: 0 .5 1 | PPoS: 0 .5 1")
-for dv in design_values:
-    for eta in etas:
-        ns, als, pws, pps = [], [], [], []
-        for w in ws:
-            pr = MixPrior(w, m_f, v_f, delta1, v_g)
-            n = find_n(dv, s2_of_n, pr, delta_star, eta)
-            oc = type1_power(n, s2_of_n, pr, delta_star, eta,
-                             {"alpha": delta_star, "pow_d1": delta1})
-            pp = ppos(n, s2_of_n, pr, delta_star, eta, delta1, v_g)  # heterogeneity-aware design prior
-            ns.append(n); als.append(oc["alpha"]); pws.append(oc["pow_d1"]); pps.append(pp)
-        print(f"{dv:.2f} {eta:.2f} | {ns[0]:5d} {ns[1]:5d} {ns[2]:5d} | "
-              f"{als[0]:.3f} {als[1]:.3f} {als[2]:.3f} | "
-              f"{pws[0]:.2f} {pws[1]:.2f} {pws[2]:.2f} | "
-              f"{pps[0]:.2f} {pps[1]:.2f} {pps[2]:.2f}")
-
-print()
-print("=== Table 2 detail: dv=0.50, eta=0.95, w grid ===")
-print("w     n   boundary  alpha  pow@d1  PPoS")
-for w in [0.0, 0.25, 0.5, 0.75, 1.0]:
-    pr = MixPrior(w, m_f, v_f, delta1, v_g)
-    n = find_n(0.50, s2_of_n, pr, delta_star, 0.95)
-    oc = type1_power(n, s2_of_n, pr, delta_star, 0.95,
-                     {"alpha": delta_star, "pow_d1": delta1})
-    pp = ppos(n, s2_of_n, pr, delta_star, 0.95, delta1, v_g)
-    print(f"{w:.2f} {n:5d}  {oc['boundary']:.4f}  {oc['alpha']:.3f}  "
-          f"{oc['pow_d1']:.3f}  {pp:.3f}")
-
-print()
-print("=== w chosen from an alpha-inflation budget (dv=0.50, eta=0.95) ===")
-print("for fixed n of the w=0 design, largest w with alpha <= alpha_max")
-pr0 = MixPrior(0.0, m_f, v_f, delta1, v_g)
-n0 = find_n(0.50, s2_of_n, pr0, delta_star, 0.95)
-for amax in [0.075, 0.10, 0.15]:
-    wlo, whi = 0.0, 1.0
-    for _ in range(60):
-        wm = 0.5 * (wlo + whi)
-        pr = MixPrior(wm, m_f, v_f, delta1, v_g)
-        oc = type1_power(n0, s2_of_n, pr, delta_star, 0.95, {"alpha": delta_star})
-        if oc["alpha"] <= amax:
-            wlo = wm
+def joint_budget(amax, da=delta1, s2f=s2_of_n, mkp=mk, ds=delta_star,
+                 eta=0.95, pw=0.8, iters=30):
+    def a_at(w):
+        n = find_n_power(da, pw, s2f, mkp(w), ds, eta)
+        return alpha_of(mkp(w), n, s2f, ds, eta), n
+    if a_at(1.0)[0] <= amax:
+        return 1.0, a_at(1.0)[1]
+    lo, hi = 0.0, 1.0
+    for _ in range(iters):
+        m = 0.5 * (lo + hi)
+        if a_at(m)[0] <= amax:
+            lo = m
         else:
-            whi = wm
-    pr = MixPrior(wlo, m_f, v_f, delta1, v_g)
-    nw = find_n(0.50, s2_of_n, pr, delta_star, 0.95)
-    print(f"alpha_max={amax}: w*={wlo:.2f} -> n={nw} (vs n0={n0})")
+            hi = m
+    return lo, a_at(lo)[1]
+
+# ---------------- main-text Table 2 ----------------
+print("\n=== main-text Table 2: power-calibrated designs (80% power at delta1) ===")
+for w in W_GRID:
+    n = find_n_power(delta1, 0.8, s2_of_n, mk(w), delta_star, 0.95)
+    a = alpha_of(mk(w), n)
+    pp = ppos(n, s2_of_n, mk(w), delta_star, 0.95, delta1, v_g)
+    print(f"w={w:4}: n_pow={n:4d}  alpha={a:.3f}  PPoS={pp:.3f}")
+for amax in (0.075, 0.10):
+    ws, nw = joint_budget(amax)
+    print(f"joint budget alpha_max={amax}: w*={ws:.3f}  n={nw}  "
+          f"alpha={alpha_of(mk(ws), nw):.3f}")
+
+# ---------------- main-text Table 3 (conditional, exploratory) ----------------
+print("\n=== main-text Table 3: conditional criterion (exploratory) ===")
+for dv in DV_GRID:
+    for eta in ETA_GRID:
+        row_n, row_a = [], []
+        for w in (0.0, 0.5, 1.0):
+            n = find_n(dv, s2_of_n, mk(w), delta_star, eta)
+            row_n.append(n)
+            row_a.append(round(float(alpha_of(mk(w), n, eta=eta)), 3))
+        print(f"dv={dv:.2f} eta={eta:.2f} | n: {row_n} | alpha: {row_a}")
+
+# ---------------- Supp. Table S1 (full grid) ----------------
+print("\n=== Supp. Table S1: power at delta1 and PPoS (conditional grid) ===")
+for dv in DV_GRID:
+    for eta in ETA_GRID:
+        pws, pps = [], []
+        for w in (0.0, 0.5, 1.0):
+            n = find_n(dv, s2_of_n, mk(w), delta_star, eta)
+            oc = type1_power(n, s2_of_n, mk(w), delta_star, eta,
+                             {"pow_d1": delta1})
+            pws.append(round(float(oc["pow_d1"]), 2))
+            pps.append(round(ppos(n, s2_of_n, mk(w), delta_star, eta,
+                                  delta1, v_g), 2))
+        print(f"dv={dv:.2f} eta={eta:.2f} | power@d1: {pws} | PPoS: {pps}")
+
+# ---------------- Supp. Table S4 (conditional detail) ----------------
+print("\n=== Supp. Table S4: conditional detail (dv=0.50, eta=0.95) ===")
+for w in W_GRID:
+    n = find_n(0.50, s2_of_n, mk(w), delta_star, 0.95)
+    oc = type1_power(n, s2_of_n, mk(w), delta_star, 0.95,
+                     {"alpha": delta_star, "pow_d1": delta1})
+    pp = ppos(n, s2_of_n, mk(w), delta_star, 0.95, delta1, v_g)
+    print(f"w={w:4}: n={n:3d}  boundary={oc['boundary']:.4f}  "
+          f"alpha={oc['alpha']:.3f}  pow@d1={oc['pow_d1']:.3f}  PPoS={pp:.3f}")
+
+# ---------------- Supp. Table S3 (tau sensitivity) ----------------
+print("\n=== Supp. Table S3: tau sensitivity ===")
+print("tau   | conditional (dv=.5,eta=.95,w=.5): n, alpha | "
+      "power-calibrated w=.5: n, alpha | joint (amax=.075): w*, n")
+for t in (0.10, 0.15, 0.25, 0.35, 0.50):
+    vgt = se1sq + t**2
+    mkt = lambda w, v=vgt: MixPrior(w, m_f, v_f, delta1, v)
+    nc = find_n(0.5, s2_of_n, mkt(0.5), delta_star, 0.95)
+    ac = alpha_of(mkt(0.5), nc)
+    npw = find_n_power(delta1, 0.8, s2_of_n, mkt(0.5), delta_star, 0.95)
+    apw = alpha_of(mkt(0.5), npw)
+    ws, nw = joint_budget(0.075, mkp=mkt)
+    print(f"{t:.2f} | {nc:3d}, {ac:.3f} | {npw:4d}, {apw:.3f} | "
+          f"{ws:.3f}, {nw}")

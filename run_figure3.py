@@ -6,6 +6,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from bssd_bridging import MixPrior
+import os
+os.makedirs("figures", exist_ok=True)
 
 BLUE = "#0072B2"; VERM = "#D55E00"; GREEN = "#009E73"; GRAY = "#888888"
 

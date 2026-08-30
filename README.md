@@ -49,17 +49,24 @@ scripts (figures are written to `figures/`):
 
 | Script | Reproduces |
 |---|---|
-| `run_table1.py` | Table 2 (sample sizes and type I error by `w`), Table 3 (detailed operating characteristics, alpha-budget rule), Supplementary Table S1 |
-| `run_figures.py` | Figure 1 (success probability by endpoint type), Figure 4 (case studies: olmesartan, sitagliptin, sorafenib) |
+| `run_table1.py` | Table 2 (power-calibrated designs + joint alpha-budget solutions), Table 3 (conditional criterion grid), Supplementary Tables S1, S3 (tau sensitivity, both criteria), S4 |
+| `run_figures.py` | Figure 1 (success probability by endpoint type), Figure 4 (power-calibrated case studies with alpha-budget points: olmesartan, sitagliptin, sorafenib at 2:1 allocation), Supplementary Figure S2 (conditional-criterion case curves) |
 | `run_figure3.py` | Figure 2 (dynamic borrowing under prior-data conflict) |
-| `run_figure4.py` | Figure 3 (probability of declaring consistency: proposed rule vs. established criteria) |
-| `run_compare.py` | Table 4 (comparison with local significance, fixed-margin consistency test, MHLW Method I) and the retrospective case-study posterior checks |
-| `run_verify.py` | Supplementary Section S3 verification against 100,000 simulated individual-level trials (binary and survival) |
+| `run_figure4.py` | Figure 3 (probability of declaring consistency: proposed rule vs. established criteria, incl. the alpha-matched frequentist benchmark) |
+| `run_compare.py` | Table 4 (comparison with local significance, fixed-margin consistency test, MHLW Method I, alpha-matched benchmark) and the retrospective case-study posterior checks (sitagliptin; sorafenib 0.958 vs. 0.896) |
+| `run_verify.py` | Supplementary verification against simulated individual-level trials (binary: 100,000 trials; survival: 20,000 trials with censoring, two-group Cox partial likelihood) |
 
-`run_table1.py` also verifies, for every reported configuration, that the
-posterior probability is monotone in the observed estimate (so the rejection
-boundary is well defined) and that the returned sample sizes are minimal
-(`find_n` performs a downward verification step after the bisection search).
+Each plotting script creates `figures/` if it does not exist, so a clean clone
+reproduces everything with no setup beyond `pip install -r requirements.txt`.
+
+`run_table1.py` also verifies that the posterior probability is monotone in the
+observed estimate (so the rejection boundary is well defined) on a fine grid,
+for all prior weights used in the paper (`w = 0, 0.25, 0.5, 0.75, 1`) crossed
+with sample sizes spanning the reported range (`n = 5, 20, 50, 200, 1000`).
+The sample-size searches themselves assume no monotonicity in `n`: bisection is
+used only to obtain an upper bound, every candidate below it is scanned, and if
+the criterion fails at the top of the search range the code falls back to an
+exhaustive scan of the whole range before declaring the design infeasible.
 
 ## Model summary
 

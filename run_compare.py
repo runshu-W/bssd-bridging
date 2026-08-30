@@ -107,3 +107,14 @@ for w in [0.5, 0.0]:
     prc = MixPrior(w, 0.0, 10 * sg**2, d1c, vgc)
     val = _pp(1.05, se_obs**2, prc, 0.5 * d1c)
     print(f"retrospective sitagliptin (w={w}): {float(val):.6f}")
+
+# sorafenib retrospective (Sec 4.3): observed Asia-Pacific HR 0.68 (0.50-0.93)
+th1 = -np.log(0.69)
+se1s = (np.log(0.87) - np.log(0.55)) / (2 * 1.96)
+vgs = se1s**2 + (0.25 * th1)**2
+th2_obs = -np.log(0.68)
+se2_obs = (np.log(0.93) - np.log(0.50)) / (2 * 1.96)
+for w in [0.5, 0.0]:
+    prs = MixPrior(w, 0.0, 10.0, th1, vgs)
+    val = _pp(th2_obs, se2_obs**2, prs, 0.5 * th1)
+    print(f"retrospective sorafenib (w={w}): {float(val):.6f}")

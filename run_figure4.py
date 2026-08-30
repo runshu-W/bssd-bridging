@@ -13,6 +13,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from bssd_bridging import MixPrior, rejection_boundary
+import os
+os.makedirs("figures", exist_ok=True)
 
 BLUE = "#0072B2"    # proposed (Bayesian mixture)
 VERM = "#D55E00"    # MHLW Method I

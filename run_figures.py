@@ -3,6 +3,8 @@ and Figure 2 (case studies: n vs w). Okabe-Ito CVD-safe pair."""
 import numpy as np
 from scipy.stats import norm
 import matplotlib
+import os
+os.makedirs("figures", exist_ok=True)
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from bssd_bridging import MixPrior, find_n, rejection_boundary, ppos, freq_conditional_power
@@ -92,7 +94,10 @@ se1sq = 2 * sigma**2 / n1; tau = 0.25 * d1
 cases.append(dict(
     name="Olmesartan (SBP, mmHg)", d1=d1, se1sq=se1sq, vg=se1sq + tau**2,
     mf=0.0, vf=10 * sigma**2, dstar=0.5 * d1, dv=0.8 * d1,
-    s2=lambda n, s=sigma: 2 * s**2 / n, actual=119))
+    # no verifiable public per-arm figure exists for the Japanese olmesartan
+    # programme (the previously cited source was misattributed), so no
+    # external reference line is drawn for this panel
+    s2=lambda n, s=sigma: 2 * s**2 / n))
 # Case 2: Sitagliptin. HbA1c reduction vs placebo (%).
 sigma = 0.90; d1 = 0.79; n1 = 229
 se1sq = 2 * sigma**2 / n1; tau = 0.25 * d1
@@ -102,32 +107,6 @@ cases.append(dict(
     s2=lambda n, s=sigma: 2 * s**2 / n, actual=76))
 
 wgrid = np.round(np.arange(0.0, 0.951, 0.05), 3)
-fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.3))
-for ax, cfg, letter in zip(axes, cases, "AB"):
-    ns = []
-    for w in wgrid:
-        pr = MixPrior(w, cfg["mf"], cfg["vf"], cfg["d1"], cfg["vg"])
-        ns.append(find_n(cfg["dv"], cfg["s2"], pr, cfg["dstar"], ETA))
-    ax.plot(wgrid, ns, color=BLUE, lw=2, marker="o", ms=3.5)
-    ax.axhline(cfg["actual"], color=GRAY, lw=1.2, ls="--")
-    ax.text(0.02, cfg["actual"], f"actual bridging study ($n$={cfg['actual']}/arm)",
-            va="bottom", ha="left", fontsize=7.5, color=GRAY)
-    ax.set_title(f"{letter}. {cfg['name']}", loc="left")
-    ax.set_xlabel("Prior weight $w$")
-    ax.set_ylabel("Required $n$ per arm")
-    print(f"{cfg['name']}: n(w=0)={ns[0]}, n(w=0.5)={ns[list(wgrid).index(0.5)]}, "
-          f"n(w=0.95)={ns[-1]}")
-fig.tight_layout()
-fig.savefig("figures/Casestudy.png", bbox_inches="tight")
-plt.close(fig)
-print("figure 2 written")
-
-# numbers for the text
-for cfg in cases:
-    for w in [0.0, 0.25, 0.5, 0.75]:
-        pr = MixPrior(w, cfg["mf"], cfg["vf"], cfg["d1"], cfg["vg"])
-        n = find_n(cfg["dv"], cfg["s2"], pr, cfg["dstar"], ETA)
-        print(f"{cfg['name']} w={w}: n={n}")
 
 # ---------------- Panel C: sorafenib survival case (added in round 4) ----------------
 th1 = -np.log(0.69)
@@ -135,7 +114,8 @@ se1 = (np.log(0.87) - np.log(0.55)) / (2 * 1.96)
 tau_s = 0.25 * th1
 cfg_s = dict(name="Sorafenib (OS, $-\\log$ HR)", d1=th1, vg=se1**2 + tau_s**2,
              mf=0.0, vf=10.0, dstar=0.5 * th1, dv=0.8 * th1,
-             s2=lambda d: 4.0 / d, implied_events=160)
+             # 2:1 randomisation as in the Asia-Pacific trial: 1/dT+1/dC = 4.5/d
+             s2=lambda d: 4.5 / d, implied_events=180)
 fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.3))
 allcases = cases + [cfg_s]
 for ax, cfg, letter in zip(axes, allcases, "ABC"):
@@ -145,16 +125,17 @@ for ax, cfg, letter in zip(axes, allcases, "ABC"):
         ns.append(find_n(cfg["dv"], cfg["s2"], pr, cfg["dstar"], ETA,
                          n_max=200000))
     ax.plot(wgrid, ns, color=BLUE, lw=2, marker="o", ms=3.5)
-    if "actual" in cfg:
-        ax.axhline(cfg["actual"], color=GRAY, lw=1.2, ls="--")
-        ax.text(0.02, cfg["actual"], f"actual bridging study ($n$={cfg['actual']}/arm)",
-                va="bottom", ha="left", fontsize=7.5, color=GRAY)
-        ax.set_ylabel("Required $n$ per arm")
-    else:
+    if "implied_events" in cfg:  # sorafenib: events implied under 2:1 allocation
         ax.axhline(cfg["implied_events"], color=GRAY, lw=1.2, ls="--")
         ax.text(0.02, cfg["implied_events"], "events implied by the actual trial",
                 va="bottom", ha="left", fontsize=7.5, color=GRAY)
         ax.set_ylabel("Required events $d$")
+    else:
+        if "actual" in cfg:  # sitagliptin only; olmesartan has no verifiable figure
+            ax.axhline(cfg["actual"], color=GRAY, lw=1.2, ls="--")
+            ax.text(0.02, cfg["actual"], f"actual bridging study ($n$={cfg['actual']}/arm)",
+                    va="bottom", ha="left", fontsize=7.5, color=GRAY)
+        ax.set_ylabel("Required $n$ per arm")
     ax.set_title(f"{letter}. {cfg['name']}", loc="left")
     ax.set_xlabel("Prior weight $w$")
     print(f"{cfg['name']}: n(0)={ns[0]}, n(0.5)={ns[list(wgrid).index(0.5)]}")
@@ -199,9 +180,15 @@ def budget_point(amax, da, s2f, mk, ds, eta=0.95):
 panels = []
 for cfg in cases:  # olmesartan, sitagliptin (power-calibrated at 80% power at dv)
     mkc = (lambda c: (lambda w: MixPrior(w, c["mf"], c["vf"], c["d1"], c["vg"])))(cfg)
+    # olmesartan: no verifiable public per-arm figure for the Japanese programme
+    # (the previously cited source was found to be misattributed), so no
+    # external reference line is drawn for panel A.
+    act = cfg.get("actual")
     panels.append(dict(name=cfg["name"], mk=mkc, s2=cfg["s2"], ds=cfg["dstar"],
-                       da=cfg["dv"], actual=cfg["actual"], ylab="Required $n$ per arm",
-                       aline=f"actual bridging study ($n$={cfg['actual']}/arm)"))
+                       da=cfg["dv"], actual=act,
+                       ylab="Required $n$ per arm",
+                       aline=(f"actual bridging study ($n$={act}/arm)"
+                              if act is not None else None)))
 mks_ = lambda w: MixPrior(w, cfg_s["mf"], cfg_s["vf"], cfg_s["d1"], cfg_s["vg"])
 panels.append(dict(name=cfg_s["name"], mk=mks_, s2=cfg_s["s2"], ds=cfg_s["dstar"],
                    da=cfg_s["dv"], actual=cfg_s["implied_events"],
@@ -219,9 +206,10 @@ for ax, P, letter in zip(axes, panels, "ABC"):
             label="$\\alpha$-budget design ($\\alpha_{\\max}=0.075$)")
     ax.annotate(f"$w^*={ws:.2f}$\n$n={nb}$", (ws, nb), textcoords="offset points",
                 xytext=(10, 8), fontsize=7.5, color=VERM)
-    ax.axhline(P["actual"], color=GRAY, lw=1.2, ls="--")
-    ax.text(0.02, P["actual"], P["aline"], va="bottom", ha="left",
-            fontsize=7.5, color=GRAY)
+    if P["actual"] is not None:
+        ax.axhline(P["actual"], color=GRAY, lw=1.2, ls="--")
+        ax.text(0.02, P["actual"], P["aline"], va="bottom", ha="left",
+                fontsize=7.5, color=GRAY)
     ax.set_title(f"{letter}. {P['name']}", loc="left")
     ax.set_xlabel("Prior weight $w$")
     ax.set_ylabel(P["ylab"])

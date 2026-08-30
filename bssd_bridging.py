@@ -20,8 +20,21 @@ the argument is the total number of events d with s2(d) = 4/d.
 """
 
 import numpy as np
-from scipy.stats import norm
+from scipy.special import ndtr, ndtri
 from dataclasses import dataclass
+
+_SQRT2PI = np.sqrt(2.0 * np.pi)
+
+
+def _phi(x, m, sd):
+    """Normal density (fast replacement for scipy.stats.norm.pdf)."""
+    z = (np.asarray(x, dtype=float) - m) / sd
+    return np.exp(-0.5 * z * z) / (sd * _SQRT2PI)
+
+
+def _Phi(z):
+    """Standard normal CDF (scipy.special.ndtr, the backend of norm.cdf)."""
+    return ndtr(z)
 
 
 @dataclass
@@ -37,8 +50,8 @@ def posterior_prob(delta_hat, s2, prior: MixPrior, delta_star):
     """P(delta2 > delta_star | delta2_hat), analytic. Vectorised in delta_hat."""
     delta_hat = np.asarray(delta_hat, dtype=float)
     # updated weights via prior-predictive densities
-    dens_g = norm.pdf(delta_hat, prior.m_g, np.sqrt(prior.v_g + s2))
-    dens_f = norm.pdf(delta_hat, prior.m_f, np.sqrt(prior.v_f + s2))
+    dens_g = _phi(delta_hat, prior.m_g, np.sqrt(prior.v_g + s2))
+    dens_f = _phi(delta_hat, prior.m_f, np.sqrt(prior.v_f + s2))
     wg = prior.w * dens_g
     wf = (1.0 - prior.w) * dens_f
     tot = wg + wf
@@ -49,7 +62,7 @@ def posterior_prob(delta_hat, s2, prior: MixPrior, delta_star):
         prec = 1.0 / s2 + 1.0 / v
         mean = (delta_hat / s2 + m / v) / prec
         var = 1.0 / prec
-        return 1.0 - norm.cdf((delta_star - mean) / np.sqrt(var))
+        return 1.0 - _Phi((delta_star - mean) / np.sqrt(var))
     pf = comp(prior.m_f, prior.v_f)
     pg = comp(prior.m_g, prior.v_g)
     return (1.0 - wt) * pf + wt * pg
@@ -59,10 +72,15 @@ def find_n(design_value, s2_of_n, prior: MixPrior, delta_star, eta,
            n_min=2, n_max=100000):
     """Smallest integer n with posterior_prob at delta_hat = design_value >= eta."""
     lo, hi = n_min, n_max
-    if posterior_prob(design_value, s2_of_n(hi), prior, delta_star) < eta:
-        return None
     if posterior_prob(design_value, s2_of_n(lo), prior, delta_star) >= eta:
         return lo
+    if posterior_prob(design_value, s2_of_n(hi), prior, delta_star) < eta:
+        # upper bound fails: criterion may be non-monotone in n, so fall back
+        # to an exhaustive scan of the whole range before concluding failure
+        for n in range(n_min, n_max + 1):
+            if posterior_prob(design_value, s2_of_n(n), prior, delta_star) >= eta:
+                return n
+        return None
     while hi - lo > 1:
         mid = (lo + hi) // 2
         if posterior_prob(design_value, s2_of_n(mid), prior, delta_star) >= eta:
@@ -87,12 +105,15 @@ def find_n_power(delta_a, power_target, s2_of_n, prior: MixPrior, delta_star,
     def power(n):
         s2 = s2_of_n(n)
         b = rejection_boundary(s2, prior, delta_star, eta)
-        return 1.0 - norm.cdf((b - delta_a) / np.sqrt(s2))
+        return 1.0 - _Phi((b - delta_a) / np.sqrt(s2))
     lo, hi = n_min, n_max
-    if power(hi) < power_target:
-        return None
     if power(lo) >= power_target:
         return lo
+    if power(hi) < power_target:
+        for n in range(n_min, n_max + 1):
+            if power(n) >= power_target:
+                return n
+        return None
     while hi - lo > 1:
         mid = (lo + hi) // 2
         if power(mid) >= power_target:
@@ -128,7 +149,7 @@ def type1_power(n, s2_of_n, prior: MixPrior, delta_star, eta, delta_truths):
     s = np.sqrt(s2)
     out = {"boundary": b}
     for name, d in delta_truths.items():
-        out[name] = 1.0 - norm.cdf((b - d) / s)
+        out[name] = 1.0 - _Phi((b - d) / s)
     return out
 
 
@@ -142,17 +163,17 @@ def ppos(n, s2_of_n, prior: MixPrior, delta_star, eta, design_mean, design_var,
     sd = np.sqrt(design_var)
     z = np.linspace(-6, 6, nq)
     delta = design_mean + sd * z
-    weights = norm.pdf(z)
+    weights = _phi(z, 0.0, 1.0)
     weights /= weights.sum()
-    rej = 1.0 - norm.cdf((b - delta) / np.sqrt(s2))
+    rej = 1.0 - _Phi((b - delta) / np.sqrt(s2))
     return float(np.sum(weights * rej))
 
 
 def freq_conditional_power(n, s2_of_n, delta_star, alpha, delta_truth):
     """Conditional power of the one-sided frequentist consistency test."""
     s = np.sqrt(s2_of_n(n))
-    b = delta_star + norm.ppf(1 - alpha) * s
-    return 1.0 - norm.cdf((b - delta_truth) / s)
+    b = delta_star + ndtri(1 - alpha) * s
+    return 1.0 - _Phi((b - delta_truth) / s)
 
 
 def check_monotone(prior, s2, delta_star):
