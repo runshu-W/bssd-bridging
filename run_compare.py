@@ -79,12 +79,31 @@ print(f"{'method':64s} {'n':>5s} {'P@d1':>6s} {'P@margin':>8s}")
 for name, n, p1, pm in rows:
     print(f"{name:64s} {n:5d} {p1:6.3f} {pm:8.3f}")
 
-# --- retrospective posterior check for the case studies (quoted in Sec 4) ---
+# --- alpha-matched frequentist benchmark (Issue: gains = error reallocation) ---
+pr05 = MixPrior(0.5, m_f, v_f, delta1, v_g)
+from bssd_bridging import find_n_power
+n_pc = find_n_power(delta1, 0.8, s2, pr05, dstar, ETA)
+b_pc = rejection_boundary(s2(n_pc), pr05, dstar, ETA)
+a_pc = 1 - norm.cdf((b_pc - dstar) / np.sqrt(s2(n_pc)))
+n_match = int(np.ceil(2 * (norm.ppf(1 - a_pc) + norm.ppf(0.8))**2 * sigma**2
+                      / (delta1 - dstar)**2))
+print(f"\nalpha-matched frequentist benchmark: mixture power-calibrated "
+      f"n={n_pc} (alpha={a_pc:.3f}); frequentist test at that alpha: n={n_match}")
+
+print("\npower-calibrated grid (80% power at delta1, eta=0.95):")
+for w in [0, 0.25, 0.5, 0.75, 1]:
+    prw = MixPrior(w, m_f, v_f, delta1, v_g)
+    nw = find_n_power(delta1, 0.8, s2, prw, dstar, ETA)
+    bw = rejection_boundary(s2(nw), prw, dstar, ETA)
+    aw = 1 - norm.cdf((bw - dstar) / np.sqrt(s2(nw)))
+    print(f"  w={w}: n={nw}, alpha={aw:.3f}")
+
+# --- retrospective posterior checks (Sec 4); sitagliptin SE from Nonaka CI ---
 from bssd_bridging import posterior_prob as _pp
-for nm, sg, d1c, n1c, mfc, nact, dobs in [
-        ("olmesartan", 15.0, 16.9, 150, 6.0, 119, 17.6),
-        ("sitagliptin", 0.90, 0.79, 229, 0.0, 76, 1.05)]:
-    vgc = 2 * sg**2 / n1c + (0.25 * d1c)**2
-    prc = MixPrior(0.5, mfc, 10 * sg**2, d1c, vgc)
-    val = _pp(dobs, 2 * sg**2 / nact, prc, 0.5 * d1c)
-    print(f"retrospective {nm}: Pr(delta2>delta*|observed) = {float(val):.6f}")
+sg, d1c, n1c = 0.90, 0.79, 229
+vgc = 2 * sg**2 / n1c + (0.25 * d1c)**2
+se_obs = (1.27 - 0.84) / (2 * 1.96)
+for w in [0.5, 0.0]:
+    prc = MixPrior(w, 0.0, 10 * sg**2, d1c, vgc)
+    val = _pp(1.05, se_obs**2, prc, 0.5 * d1c)
+    print(f"retrospective sitagliptin (w={w}): {float(val):.6f}")

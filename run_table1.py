@@ -48,7 +48,7 @@ for dv in design_values:
             n = find_n(dv, s2_of_n, pr, delta_star, eta)
             oc = type1_power(n, s2_of_n, pr, delta_star, eta,
                              {"alpha": delta_star, "pow_d1": delta1})
-            pp = ppos(n, s2_of_n, pr, delta_star, eta, delta1, se1sq)
+            pp = ppos(n, s2_of_n, pr, delta_star, eta, delta1, v_g)  # heterogeneity-aware design prior
             ns.append(n); als.append(oc["alpha"]); pws.append(oc["pow_d1"]); pps.append(pp)
         print(f"{dv:.2f} {eta:.2f} | {ns[0]:5d} {ns[1]:5d} {ns[2]:5d} | "
               f"{als[0]:.3f} {als[1]:.3f} {als[2]:.3f} | "
@@ -63,7 +63,7 @@ for w in [0.0, 0.25, 0.5, 0.75, 1.0]:
     n = find_n(0.50, s2_of_n, pr, delta_star, 0.95)
     oc = type1_power(n, s2_of_n, pr, delta_star, 0.95,
                      {"alpha": delta_star, "pow_d1": delta1})
-    pp = ppos(n, s2_of_n, pr, delta_star, 0.95, delta1, se1sq)
+    pp = ppos(n, s2_of_n, pr, delta_star, 0.95, delta1, v_g)
     print(f"{w:.2f} {n:5d}  {oc['boundary']:.4f}  {oc['alpha']:.3f}  "
           f"{oc['pow_d1']:.3f}  {pp:.3f}")
 

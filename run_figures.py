@@ -86,12 +86,12 @@ print("figure 1 written")
 
 # ---------------- Figure 2: case studies, n vs w ----------------
 cases = []
-# Case 1: Olmesartan. SBP reduction scale (positive = better).
-sigma = 15.0; d1 = 16.9; n1 = 150
+# Case 1: Olmesartan. Placebo-adjusted 24-h SBP reduction (Neutel 2002).
+sigma = 15.0; d1 = 16.5; n1 = 48
 se1sq = 2 * sigma**2 / n1; tau = 0.25 * d1
 cases.append(dict(
     name="Olmesartan (SBP, mmHg)", d1=d1, se1sq=se1sq, vg=se1sq + tau**2,
-    mf=6.0, vf=10 * sigma**2, dstar=0.5 * d1, dv=0.8 * d1,
+    mf=0.0, vf=10 * sigma**2, dstar=0.5 * d1, dv=0.8 * d1,
     s2=lambda n, s=sigma: 2 * s**2 / n, actual=119))
 # Case 2: Sitagliptin. HbA1c reduction vs placebo (%).
 sigma = 0.90; d1 = 0.79; n1 = 229
@@ -159,5 +159,74 @@ for ax, cfg, letter in zip(axes, allcases, "ABC"):
     ax.set_xlabel("Prior weight $w$")
     print(f"{cfg['name']}: n(0)={ns[0]}, n(0.5)={ns[list(wgrid).index(0.5)]}")
 fig.tight_layout()
+fig.savefig("figures/Casestudy_conditional.png", bbox_inches="tight")
+print("3-panel conditional-criterion figure written (Supplement Fig S2)")
+
+
+# ============ NEW main Figure 4: power-calibrated designs under the alpha-budget ============
+from bssd_bridging import find_n_power
+
+def npow_fast(da, pw, s2f, pr, ds, eta=0.95, nmin=5, nmax=500000):
+    """Bisection + local downward check (used for plotting speed; the exact
+    find_n_power in bssd_bridging is used to verify reported points)."""
+    def powr(n):
+        s2 = s2f(n); b = rejection_boundary(s2, pr, ds, eta)
+        return 1 - norm.cdf((b - da) / np.sqrt(s2))
+    lo, hi = nmin, nmax
+    while hi - lo > 1:
+        m = (lo + hi) // 2
+        if powr(m) >= pw: hi = m
+        else: lo = m
+    while hi - 1 >= nmin and powr(hi - 1) >= pw: hi -= 1
+    return hi
+
+def alpha_at(pr, n, s2f, ds, eta=0.95):
+    s2 = s2f(n); b = rejection_boundary(s2, pr, ds, eta)
+    return 1 - norm.cdf((b - ds) / np.sqrt(s2))
+
+def budget_point(amax, da, s2f, mk, ds, eta=0.95):
+    def a_at(w):
+        n = npow_fast(da, 0.8, s2f, mk(w), ds, eta)
+        return alpha_at(mk(w), n, s2f, ds, eta), n
+    if a_at(1.0)[0] <= amax: return 1.0, a_at(1.0)[1]
+    lo, hi = 0.0, 1.0
+    for _ in range(22):
+        m = (lo + hi) / 2
+        if a_at(m)[0] <= amax: lo = m
+        else: hi = m
+    return lo, a_at(lo)[1]
+
+panels = []
+for cfg in cases:  # olmesartan, sitagliptin (power-calibrated at 80% power at dv)
+    mkc = (lambda c: (lambda w: MixPrior(w, c["mf"], c["vf"], c["d1"], c["vg"])))(cfg)
+    panels.append(dict(name=cfg["name"], mk=mkc, s2=cfg["s2"], ds=cfg["dstar"],
+                       da=cfg["dv"], actual=cfg["actual"], ylab="Required $n$ per arm",
+                       aline=f"actual bridging study ($n$={cfg['actual']}/arm)"))
+mks_ = lambda w: MixPrior(w, cfg_s["mf"], cfg_s["vf"], cfg_s["d1"], cfg_s["vg"])
+panels.append(dict(name=cfg_s["name"], mk=mks_, s2=cfg_s["s2"], ds=cfg_s["dstar"],
+                   da=cfg_s["dv"], actual=cfg_s["implied_events"],
+                   ylab="Required events $d$",
+                   aline="events implied by the actual trial"))
+
+wgrid_pc = np.round(np.arange(0.0, 0.601, 0.05), 3)
+fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.4))
+for ax, P, letter in zip(axes, panels, "ABC"):
+    ns = [npow_fast(P["da"], 0.8, P["s2"], P["mk"](w), P["ds"]) for w in wgrid_pc]
+    ax.plot(wgrid_pc, ns, color=BLUE, lw=2, marker="o", ms=3.5,
+            label="power-calibrated $n_{\\mathrm{pow}}(w)$")
+    ws, nb = budget_point(0.075, P["da"], P["s2"], P["mk"], P["ds"])
+    ax.plot([ws], [nb], marker="D", ms=8, color=VERM, zorder=5,
+            label="$\\alpha$-budget design ($\\alpha_{\\max}=0.075$)")
+    ax.annotate(f"$w^*={ws:.2f}$\n$n={nb}$", (ws, nb), textcoords="offset points",
+                xytext=(10, 8), fontsize=7.5, color=VERM)
+    ax.axhline(P["actual"], color=GRAY, lw=1.2, ls="--")
+    ax.text(0.02, P["actual"], P["aline"], va="bottom", ha="left",
+            fontsize=7.5, color=GRAY)
+    ax.set_title(f"{letter}. {P['name']}", loc="left")
+    ax.set_xlabel("Prior weight $w$")
+    ax.set_ylabel(P["ylab"])
+    print(f"{P['name']}: budget point w*={ws:.3f}, n={nb}")
+axes[0].legend(frameon=False, fontsize=7, loc="lower left")
+fig.tight_layout()
 fig.savefig("figures/Casestudy.png", bbox_inches="tight")
-print("3-panel case-study figure written")
+print("NEW power-calibrated case-study figure written")

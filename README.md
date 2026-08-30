@@ -19,19 +19,27 @@ No package installation is needed; the model code is a single module,
 ## Quick start
 
 ```python
-from bssd_bridging import MixPrior, find_n, type1_power
+from bssd_bridging import MixPrior, find_n, find_n_power, type1_power
 
 # Foreign trial: effect 0.5 (sigma = 1, n1 = 200/arm), heterogeneity tau = 0.25
 prior = MixPrior(w=0.5, m_f=0.0, v_f=10.0, m_g=0.5, v_g=2/200 + 0.25**2)
 
-# Smallest per-arm n such that observing the design value 0.5 yields
-# Pr(delta2 > 0.25 | data) >= 0.95
-n = find_n(design_value=0.5, s2_of_n=lambda n: 2/n,
-           prior=prior, delta_star=0.25, eta=0.95)          # -> 63
+# RECOMMENDED (confirmatory): power-calibrated size -- smallest per-arm n such
+# that the rule "declare consistency iff Pr(delta2 > 0.25 | data) >= 0.95"
+# has 80% power at the assumed true effect 0.5.  -> 165
+n_pow = find_n_power(delta_a=0.5, power_target=0.8, s2_of_n=lambda n: 2/n,
+                     prior=prior, delta_star=0.25, eta=0.95)
 
-# Frequentist operating characteristics of that design
-oc = type1_power(n, lambda n: 2/n, prior, delta_star=0.25, eta=0.95,
+# Report the realised type I error at the margin alongside (0.077 here), and
+# choose the weight by the joint alpha-budget rule of the paper:
+# w* = sup{w : alpha(w, n_pow(w)) <= alpha_max}.
+oc = type1_power(n_pow, lambda n: 2/n, prior, delta_star=0.25, eta=0.95,
                  delta_truths={"alpha": 0.25, "power": 0.5})
+
+# EXPLORATORY: Whitehead-type conditional criterion (~50% power when the
+# design value equals the truth -- see paper Sec. 2.3).  -> 63
+n_B = find_n(design_value=0.5, s2_of_n=lambda n: 2/n,
+             prior=prior, delta_star=0.25, eta=0.95)
 ```
 
 ## Reproducing the paper
@@ -62,12 +70,19 @@ boundary is well defined) and that the returned sample sizes are minimal
   informative component at local equipoise plus a foreign-trial component
   discounted for between-region heterogeneity `tau`.
 - Decision rule: declare consistency iff `Pr(delta2 > pi*delta1 | data) >= eta`.
-- Design rule: smallest `n` such that the criterion holds when the
-  pre-specified design value is observed (Whitehead-type criterion).
+- Sizing (recommended, confirmatory): `find_n_power` -- smallest `n` with the
+  target power at an assumed true effect, reported with the realised type I
+  error at the margin; the prior weight is chosen by the joint alpha-budget
+  rule `w* = sup{w : alpha(w, n_pow(w)) <= alpha_max}`.
+- Sizing (exploratory): `find_n` -- Whitehead-type conditional criterion
+  (smallest `n` at which observing the design value would be decisive).
+- Both searches return the exact minimum (bisection bound + full scan; no
+  monotonicity in `n` is assumed).
 
 ## Citation
 
 Please cite the paper (bibliographic details to be added upon publication).
+The manuscript's Supplementary Material is included as `supplement.pdf`.
 
 ## License
 

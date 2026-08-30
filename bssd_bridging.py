@@ -69,11 +69,39 @@ def find_n(design_value, s2_of_n, prior: MixPrior, delta_star, eta,
             hi = mid
         else:
             lo = mid
-    # downward verification: guards against non-monotonicity of the criterion
-    # in n (observed only near n ~ 2 for w = 1 in extreme configurations)
-    while hi - 1 >= n_min and \
-            posterior_prob(design_value, s2_of_n(hi - 1), prior, delta_star) >= eta:
-        hi -= 1
+    # exact minimality: the criterion is not guaranteed to be monotone in n,
+    # so scan every n below the bisection bound (cheap: closed-form criterion)
+    for n in range(n_min, hi):
+        if posterior_prob(design_value, s2_of_n(n), prior, delta_star) >= eta:
+            return n
+    return hi
+
+
+def find_n_power(delta_a, power_target, s2_of_n, prior: MixPrior, delta_star,
+                 eta, n_min=2, n_max=100000):
+    """Power-calibrated sample size (recommended for confirmatory sizing):
+    smallest n such that the Bayesian rule 'declare consistency iff
+    P(delta2 > delta_star | data) >= eta' has rejection probability
+    >= power_target when the true effect is delta_a. Exact minimum via
+    bisection bound followed by a full scan below it."""
+    def power(n):
+        s2 = s2_of_n(n)
+        b = rejection_boundary(s2, prior, delta_star, eta)
+        return 1.0 - norm.cdf((b - delta_a) / np.sqrt(s2))
+    lo, hi = n_min, n_max
+    if power(hi) < power_target:
+        return None
+    if power(lo) >= power_target:
+        return lo
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if power(mid) >= power_target:
+            hi = mid
+        else:
+            lo = mid
+    for n in range(n_min, hi):
+        if power(n) >= power_target:
+            return n
     return hi
 
 

@@ -58,12 +58,14 @@ def bayes_analytic(truth):
     return np.array(out)
 
 methods = [
-    ("Proposed mixture rule ($w=0.5$, $\\eta=0.95$)", BLUE, "bayes", None),
-    ("MHLW Method I", VERM, "freq", lambda n, s: dstar),
+    ("Proposed mixture rule ($w=0.5$, $\\eta=0.95$)", BLUE, "bayes", None, "-"),
+    ("MHLW Method I", VERM, "freq", lambda n, s: dstar, "-"),
     ("Consistency test ($\\alpha=0.05$)", GREEN, "freq",
-     lambda n, s: dstar + norm.ppf(0.95) * s),
+     lambda n, s: dstar + norm.ppf(0.95) * s, "-"),
     ("Local significance ($\\alpha=0.025$)", PURPLE, "freq",
-     lambda n, s: norm.ppf(0.975) * s),
+     lambda n, s: norm.ppf(0.975) * s, "-"),
+    ("Frequentist test at matched level ($\\alpha=0.077$)", "#555555", "freq",
+     lambda n, s: dstar + norm.ppf(1 - 0.077) * s, "--"),
 ]
 
 fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.4), sharey=True)
@@ -71,16 +73,16 @@ for ax, truth, letter, title in [
     (axes[0], delta1, "A", "True local effect $\\delta_2=\\delta_1$ (consistent)"),
     (axes[1], dstar, "B", "True local effect $\\delta_2=\\delta^*$ (at margin)"),
 ]:
-    for name, col, kind, thr in methods:
+    for name, col, kind, thr, ls in methods:
         y = bayes_analytic(truth) if kind == "bayes" else freq_sim(truth, thr)
-        ax.plot(ns, y, color=col, lw=2, label=name)
+        ax.plot(ns, y, color=col, lw=1.6 if ls == "--" else 2, ls=ls, label=name)
     ax.set_title(f"{letter}. {title}", loc="left", fontsize=9.5)
     ax.set_xlabel("Local sample size per arm, $n$")
     ax.set_ylim(0, 1.02)
     ax.set_yticks([0, .2, .4, .6, .8, 1.0])
 axes[0].set_ylabel("Probability of declaring consistency")
 axes[1].axhline(0.5, color="#999999", lw=0.8, ls=":")
-axes[0].legend(frameon=False, fontsize=7.3, loc="lower right")
+axes[0].legend(frameon=False, fontsize=6.8, loc="lower right")
 fig.tight_layout()
 fig.savefig("figures/pos_compare.png", bbox_inches="tight")
 print("figure written")
