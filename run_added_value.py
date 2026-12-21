@@ -17,7 +17,7 @@ import numpy as np
 from scipy.special import ndtr
 from bssd_bridging import (MixPrior, rejection_boundary, fixed_design_oc,
                            posterior_summary, posterior_ess_beyond_data,
-                           joint_budget)
+                           joint_budget, snap_zero)
 
 SIGMA, DELTA1, N1 = 1.0, 0.5, 200
 SE1SQ = 2 * SIGMA**2 / N1
@@ -58,8 +58,8 @@ for tau in (0.25, 0.10):
         oc1 = fixed_design_oc(N, S2, S2, pr, DSTAR, ETA, DELTA1)
         ess1 = expected(lambda d: posterior_ess_beyond_data(d, S2, pr, UNIT, N),
                         DELTA1)
-        row = (label, f"{alpha:.3f}", f"{power:.2f}", f"{oc0['bias']:+.3f}",
+        row = (label, f"{alpha:.3f}", f"{power:.2f}", f"{snap_zero(oc0['bias']):+.3f}",
                f"{oc0['rmse']:.3f}", f"{oc0['coverage']:.2f}",
-               f"{oc1['rmse']:.3f}", f"{oc1['coverage']:.2f}", f"{ess1:+.0f}")
+               f"{oc1['rmse']:.3f}", f"{oc1['coverage']:.2f}", f"{snap_zero(ess1):+.0f}")
         print("  " + "  ".join(f"{c:>9s}" for c in row))
     print()

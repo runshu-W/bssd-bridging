@@ -41,7 +41,8 @@ import sys
 
 import numpy as np
 from scipy.stats import norm
-from bssd_bridging import MixPrior, rejection_boundary, fixed_design_oc, joint_budget, posterior_summary
+from bssd_bridging import (MixPrior, rejection_boundary, fixed_design_oc, joint_budget,
+                           posterior_summary, snap_zero)
 
 SIGMA, DELTA1, N1 = 1.0, 0.5, 200
 SE1SQ = 2 * SIGMA**2 / N1
@@ -104,7 +105,7 @@ for blk, (tau, amax) in enumerate(((0.10, 0.10), (0.25, 0.075)), start=1):
           f"boundary = {b:.4f}, power = {prob(b, n_star, DELTA1):.4f}, switches = {switches}")
     for name, oc in (("agree", agree), ("conflict", conflict)):
         sd = np.sqrt(oc["rmse"]**2 - oc["bias"]**2)
-        line = (f"  {name:8s}: bias {oc['bias']:+.4f}, SD {sd:.4f}, RMSE {oc['rmse']:.4f}, "
+        line = (f"  {name:8s}: bias {snap_zero(oc['bias']):+.4f}, SD {sd:.4f}, RMSE {oc['rmse']:.4f}, "
                 f"coverage {oc['coverage']:.3f}")
         if CHECK:
             sim = simulated_rmse(n_star, pr, DELTA1 if name == "agree" else 0.0, rng)

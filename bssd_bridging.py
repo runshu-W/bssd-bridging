@@ -327,6 +327,20 @@ def posterior_summary(delta_hat, s2, prior: MixPrior, level=0.95, tol=1e-10):
                 upper=quantile((1 + level) / 2))
 
 
+def snap_zero(x, tol=1e-12):
+    """Return 0.0 when |x| < tol, and x otherwise. For printing only.
+
+    A quantity that is exactly zero in theory (for example the bias of the
+    posterior mean at w = 0 and delta2 = 0, a quadrature sum of terms that
+    cancel) comes out of floating-point arithmetic as a value of order 1e-18
+    whose sign depends on the platform, and a signed format then prints it as
+    "+0.000" on one machine and "-0.000" on another. Passing the value
+    through snap_zero before formatting makes the printed output the same
+    everywhere. Values that are small but real (|x| >= tol) are left alone,
+    so a bias of -0.0003 still prints as "-0.000"."""
+    return 0.0 if abs(x) < tol else x
+
+
 def prior_ess(v, unit):
     """Effective sample size of a normal prior with variance v, in the units
     of the local design: `unit` is the sampling variance contributed by one
