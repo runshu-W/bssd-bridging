@@ -37,7 +37,7 @@ import time
 import numpy as np
 from scipy.stats import norm
 from bssd_bridging import (MixPrior, posterior_prob, rejection_boundary,
-                           joint_budget, find_n_power)
+                           joint_budget, find_n_power, snap_zero)
 
 rng = np.random.default_rng(20260908)
 ETA = 0.95
@@ -67,10 +67,10 @@ def record(endpoint, design, w, truth_label, analytic, hits, nsim,
     extra = ""
     if plug is not None:
         extra = (f" plug-in={plug:.4f} E[s2hat]/s2={var_ratio:.3f} "
-                 f"bias={est_bias:+.4f}")
+                 f"bias={snap_zero(est_bias):+.4f}")
     print(f"{endpoint:10s} {design:34s} w={w:.2f} {truth_label:8s} "
           f"analytic={analytic:.4f} empirical={emp:.4f} "
-          f"[{lo:.4f}, {hi:.4f}] diff={emp - analytic:+.4f} (N={nsim})" + extra)
+          f"[{lo:.4f}, {hi:.4f}] diff={snap_zero(emp - analytic):+.4f} (N={nsim})" + extra)
 
 
 def analytic_rate(s2, prior, dstar, truth):

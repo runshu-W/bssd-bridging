@@ -25,7 +25,7 @@ import numpy as np
 from scipy.stats import norm
 from bssd_bridging import (MixPrior, find_n_power, rejection_boundary, ppos,
                            fixed_design_oc, posterior_summary, prior_ess,
-                           posterior_ess_beyond_data, joint_budget)
+                           posterior_ess_beyond_data, joint_budget, snap_zero)
 
 # ---------------- main scenario (main-text Section 3.1) ----------------
 sigma, delta1, n1 = 1.0, 0.5, 200
@@ -60,7 +60,7 @@ for label, w, n in [(f"joint w*={w_star:.2f}, n={n_star}", w_star, n_star),
             oc = fixed_design_oc(n, s2_of_n(n), 2 * sig**2 / n, pr, delta_star,
                                  ETA, d2)
             print(f"{label:22s} {sig:6.2f} {d2:12.2f} {oc['reject']:10.3f} "
-                  f"{oc['bias']:+8.3f} {oc['rmse']:7.3f} {oc['coverage']:9.3f}")
+                  f"{snap_zero(oc['bias']):+8.3f} {oc['rmse']:7.3f} {oc['coverage']:9.3f}")
 print("\nPPoS of the fixed joint design under design priors N(delta1, s1^2 + tau^2):")
 for t in (0.10, 0.25, 0.50):
     pp = ppos(n_star, s2_of_n, mk(w_star), delta_star, ETA, delta1, se1sq + t**2)
@@ -89,7 +89,7 @@ for dh in (0.5, 0.35, 0.25, 0.0):
     ess = posterior_ess_beyond_data(dh, s2_of_n(n_star), pr, 2 * sigma**2, n_star)
     print(f"  delta_hat = {dh:5.2f}: w_tilde = {ps['w_tilde']:.3f}, "
           f"posterior mean = {ps['mean']:.3f}, 95% CrI = ({ps['lower']:.3f}, "
-          f"{ps['upper']:.3f}), ESS beyond n = {ess:+6.1f} per arm "
+          f"{ps['upper']:.3f}), ESS beyond n = {snap_zero(ess):+6.1f} per arm "
           f"(informative component: {prior_ess(v_g, 2 * sigma**2):.1f})")
 
 # ---------------- Check 1: Remark 2 (budget binding => frequentist size) ----------------

@@ -6,19 +6,72 @@ on:
   pull_request:
 
 jobs:
+  # Unit tests: once with the oldest supported Python and the open-ended
+  # requirements.txt, once with the pinned environment of the committed results.
   pytest:
+    name: pytest (Python ${{ matrix.python-version }}, ${{ matrix.requirements }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.10", "3.12"]
+        include:
+          - python-version: "3.10"
+            requirements: requirements.txt
+          - python-version: "3.12"
+            requirements: requirements-lock.txt
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest
+        run: pip install -r ${{ matrix.requirements }} pytest
+      - name: Show versions
+        run: python -c "import numpy, scipy, matplotlib; print(numpy.__version__, scipy.__version__, matplotlib.__version__)"
       - name: Run unit tests
         run: pytest tests/ -q
       - name: Reproduce headline numbers (worked survival example)
         run: python survival_exact.py
+
+  # Rerun every script in the pinned environment and require that the text
+  # output equals the committed reference files in results/.
+  reproduce:
+    name: reproduce.sh (pinned environment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install the pinned environment
+        run: pip install -r requirements-lock.txt
+      - name: Run reproduce.sh
+        run: bash reproduce.sh
+      - name: Text output must equal the committed reference
+        run: |
+          git status --short results
+          git diff --exit-code -- results
+          test -z "$(git status --porcelain results)"
+
+  # testthat suite of the R package.
+  r-package:
+    name: R package tests (testthat)
+    runs-on: ubuntu-latest
+    env:
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - uses: actions/checkout@v5
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: bssdbridge
+          dependencies: '"hard"'
+          extra-packages: any::testthat
+      - name: Install bssdbridge
+        run: R CMD INSTALL bssdbridge
+      - name: Run testthat
+        run: Rscript -e 'testthat::test_local("bssdbridge", stop_on_failure = TRUE)'

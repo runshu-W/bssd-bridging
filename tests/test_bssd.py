@@ -261,3 +261,26 @@ def test_survival_lognormal_prior_and_baseline_sensitivity():
                                (0.9, 1.0, 1.1))
     assert abs(res[1][1] - 0.090) < 0.002 and abs(res[1][2] - 0.80) < 0.005
     assert res[0][1] > 0.5 and res[2][2] < 0.3   # 10% baseline shift is decisive
+
+
+# ---------------- printed output: no platform-dependent negative zero ----------------
+
+def test_snap_zero_removes_roundoff_sign_only():
+    from bssd_bridging import snap_zero
+    for tiny in (-8.7e-19, 8.7e-19, -0.0, 0.0):
+        assert f"{snap_zero(tiny):+.3f}" == "+0.000"
+        assert f"{snap_zero(tiny):+.0f}" == "+0"
+    # small but real values keep their sign and their value
+    assert snap_zero(-3e-4) == -3e-4 and f"{snap_zero(-3e-4):+.3f}" == "-0.000"
+    assert snap_zero(0.0126) == 0.0126 and snap_zero(-2.0) == -2.0
+
+
+def test_no_borrowing_bias_under_conflict_prints_plus_zero():
+    # Table 3, row w = 0: the bias is zero in theory and of order 1e-18 with a
+    # platform-dependent sign in floating point; it must print as +0.000
+    from bssd_bridging import fixed_design_oc, snap_zero
+    s2 = 2.0 / 167
+    oc = fixed_design_oc(167, s2, s2, MixPrior(0.0, 0.0, 10.0, 0.5, 0.0725),
+                         0.25, 0.95, 0.0)
+    assert abs(oc["bias"]) < 1e-12
+    assert f"{snap_zero(oc['bias']):+.3f}" == "+0.000"

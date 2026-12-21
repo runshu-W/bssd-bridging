@@ -152,11 +152,20 @@ Carlo intervals.
 
 After a run, `git status --short results figures` lists any file that differs
 from the committed reference. The text files in `results/` should not differ.
+GitHub Actions enforces this: at every pull request and every push to `main`
+it runs the full `reproduce.sh` with the package versions below and fails if
+any file in `results/` differs from the committed one. Quantities that are
+zero in theory but come out of floating-point arithmetic as round-off of
+either sign (for example the bias at `w = 0` in Table 3) are set to zero
+before printing, so they read `+0.000` on every platform.
 
 The PNG files will be listed as changed. The committed files carry a
 content-credentials (C2PA) metadata block that was added when they were
 delivered, and regenerated files do not have it. With the package versions
-below, the image data are identical. With another Matplotlib version or other
+below, the image data are identical or nearly so: in a rerun on macOS (Apple
+silicon), three figures were identical pixel for pixel, and the four
+`Casestudy*.png` figures differed in fewer than 500 pixels each, by at most
+2 of 255 levels (anti-aliasing). With another Matplotlib version or other
 fonts, the tick marks that Matplotlib chooses and the rendering of the text
 can differ, while the curves and labels stay the same. The three PDFs carry
 their build date, so they also differ after a rebuild.
@@ -176,7 +185,7 @@ To use exactly these Python packages: `pip install -r requirements-lock.txt`.
 
 ```bash
 pip install pytest
-pytest tests/ -q          # 23 tests, under a minute
+pytest tests/ -q          # 25 tests, under a minute
 ```
 
 The tests check the sample size searches (including a case that is not
@@ -184,8 +193,9 @@ monotone in `n`), the monotonicity of the posterior probability in the local
 estimate, the numerical stability of the weight update at extreme estimates,
 the published values (n = 63 / 165 / 199, alpha = 0.077, PPoS = 0.63, budgeted
 design w* = 0.39 with n = 167), the identity of Remark 2, the fixed-design
-operating characteristics, the effective sample sizes, and the exact survival
-model of Supplement S2. The same tests run on GitHub Actions at every push.
+operating characteristics, the effective sample sizes, the exact survival
+model of Supplement S2, and the printing of zero without a platform-dependent
+sign.
 
 The R package has its own tests, which repeat the published tables and examples:
 
@@ -193,6 +203,12 @@ The R package has its own tests, which repeat the published tables and examples:
 R CMD INSTALL bssdbridge
 Rscript -e 'testthat::test_local("bssdbridge")'
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs three jobs at every pull
+request and every push to `main`: the Python tests, once on Python 3.10 with
+`requirements.txt` and once on Python 3.12 with `requirements-lock.txt`; the
+full `reproduce.sh` with `requirements-lock.txt`, followed by the comparison
+with `results/` described above; and the R package tests.
 
 ## Building the manuscript
 
