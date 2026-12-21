@@ -177,3 +177,87 @@ def test_survival_exact_direction():
     p_small = posterior_prob_surv(50, 50 / 0.74, pr, 0.83)
     p_large = posterior_prob_surv(500, 500 / 0.74, pr, 0.83)
     assert p_large > p_small
+
+
+# ---------------- revision additions: posterior summaries, ESS, robustness ----------------
+
+from bssd_bridging import (posterior_summary, prior_ess, posterior_ess_beyond_data,
+                           fixed_design_oc)
+from scipy.stats import norm as _norm
+
+
+def test_posterior_summary_w0_matches_conjugate_normal():
+    pr0 = MixPrior(0.0, 0.0, 10.0, 0.5, 0.0725)
+    s2 = 2.0 / 199
+    ps = posterior_summary(0.4, s2, pr0)
+    V = 1 / (1 / s2 + 1 / 10.0)
+    m = V * (0.4 / s2)
+    assert abs(ps["mean"] - m) < 1e-8 and abs(ps["var"] - V) < 1e-8
+    assert abs(ps["lower"] - (m - 1.959964 * np.sqrt(V))) < 1e-6
+    assert abs(ps["upper"] - (m + 1.959964 * np.sqrt(V))) < 1e-6
+
+
+def test_fixed_design_oc_without_borrowing():
+    pr0 = MixPrior(0.0, 0.0, 10.0, 0.5, 0.0725)
+    s2 = 2.0 / 199
+    oc = fixed_design_oc(199, s2, s2, pr0, 0.25, 0.95, 0.25)
+    assert abs(oc["reject"] - 0.0497) < 0.001        # realised alpha at w = 0
+    assert abs(oc["bias"]) < 1e-3
+    assert abs(oc["coverage"] - 0.95) < 0.002
+    # variance misspecification (true sigma = 1.25) inflates the error
+    oc2 = fixed_design_oc(199, s2, 2 * 1.25**2 / 199, pr0, 0.25, 0.95, 0.25)
+    assert oc2["reject"] > 0.09 and oc2["coverage"] < 0.90
+
+
+def test_fixed_design_bias_under_borrowing_at_margin():
+    # the mixture posterior mean is pulled towards delta1 at the margin
+    oc = fixed_design_oc(167, 2.0 / 167, 2.0 / 167, MixPrior(0.39, 0.0, 10.0, 0.5, 0.0725),
+                         0.25, 0.95, 0.25)
+    assert 0.02 < oc["bias"] < 0.035
+    assert abs(oc["reject"] - 0.075) < 0.001
+
+
+def test_effective_sample_sizes():
+    assert abs(prior_ess(0.0725, 2.0) - 27.586) < 0.01
+    pr = MixPrior(0.39, 0.0, 10.0, 0.5, 0.0725)
+    agree = posterior_ess_beyond_data(0.5, 2.0 / 167, pr, 2.0, 167)
+    conflict = posterior_ess_beyond_data(0.0, 2.0 / 167, pr, 2.0, 167)
+    assert 0 < agree <= 27.6
+    assert conflict < 5.0              # w_tilde = 0.61 there, yet almost no information borrowed
+
+
+def test_posterior_monotone_for_arbitrary_priors():
+    # monotone-likelihood-ratio argument: holds for every mixture prior
+    rng = np.random.default_rng(1)
+    g = np.linspace(-8, 8, 4001)
+    for _ in range(25):
+        pr = MixPrior(rng.uniform(0, 1), rng.normal(0, 2), rng.uniform(0.5, 20),
+                      rng.normal(0, 2), rng.uniform(0.001, 5))
+        p = posterior_prob(g, rng.uniform(0.01, 3), pr, rng.normal(0, 1))
+        assert np.all(np.diff(p) > -1e-9)
+
+
+def test_budget_binding_gives_frequentist_size():
+    # Remark 2: when the budget binds, n_pow(w*) = ceil(n_freq(alpha_max))
+    mk = lambda w: MixPrior(w, 0.0, 10.0, 0.5, 0.0725)
+    ws, n, _ = joint_budget(0.075, 0.5, 0.8, S2, mk, 0.25, 0.95, grid=101)
+    n_freq = 2 * (_norm.ppf(0.925) + _norm.ppf(0.8))**2 / 0.25**2
+    assert n == int(np.ceil(n_freq)) == 167
+
+
+def test_survival_lognormal_prior_and_baseline_sensitivity():
+    from survival_exact import (make_prior, find_D_lognormal, find_D_power,
+                                baseline_sensitivity)
+    lam1 = 0.69
+    s1 = (np.log(0.87) - np.log(0.55)) / (2 * 1.96)
+    tau = 0.25 * abs(np.log(lam1))
+    # prior-family effect vanishes in the small-event example: 8 events under
+    # both the gamma and the log-normal prior (normal working model gives 10)
+    assert find_D_lognormal(lam1 ** 0.8, lam1, s1 ** 2, tau ** 2, 0.5,
+                            lam1 ** 0.25, 0.95, grid_pts=40001) == 8
+    pr = make_prior(0.5, lam1, s1 ** 2, tau ** 2, 10.0)
+    D = find_D_power(lam1 ** 0.8, 0.8, pr, lam1 ** 0.5, 0.95)
+    res = baseline_sensitivity(D, pr, lam1 ** 0.5, 0.95, lam1 ** 0.8,
+                               (0.9, 1.0, 1.1))
+    assert abs(res[1][1] - 0.090) < 0.002 and abs(res[1][2] - 0.80) < 0.005
+    assert res[0][1] > 0.5 and res[2][2] < 0.3   # 10% baseline shift is decisive

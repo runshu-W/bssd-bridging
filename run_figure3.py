@@ -1,5 +1,11 @@
-"""Main-text Figure 1: behaviour of the robust mixture posterior under prior--data
-conflict. Settings of Supp. Table S5 (dv=0.50, eta=0.95, w=0.5 design, n=63)."""
+"""Main-text Figure 2: behavior of the robust mixture posterior when the prior and
+the local data conflict. Settings of Supplementary Table S5 (design value 0.50,
+eta = 0.95, w = 0.5, n = 63).
+
+Writes figures/conflict.png.
+Run from the repository root:  python run_figure3.py
+(The file name is historical: this was Figure 3 of an earlier draft.)
+"""
 import numpy as np
 from scipy.stats import norm
 import matplotlib
@@ -63,7 +69,7 @@ ax.legend(frameon=False, fontsize=7.5, loc="upper left")
 
 fig.tight_layout()
 fig.savefig("figures/conflict.png", bbox_inches="tight")
-print("main-text Figure 1 (conflict.png) written")
+print("main-text Figure 2 written: figures/conflict.png")
 # spot values for the text
 for x in [0.0, 0.25, 0.5]:
     print(f"dhat={x}: wtilde={wtilde(np.array([x]), 0.5)[0]:.3f}")

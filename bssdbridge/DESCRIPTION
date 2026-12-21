@@ -1,0 +1,29 @@
+Package: bssdbridge
+Title: Bayesian Sample Size Determination for Bridging Studies with Robust Mixture Priors
+Version: 0.1.0
+Authors@R: c(
+    person("Runshu", "Wang", role = "aut"),
+    person("Ben", "Li", role = "aut"),
+    person("Hao", "Wu", role = c("aut", "cre"), email = "wuhao@suat-sz.edu.cn"))
+Description: Designs two-arm bridging studies that borrow from a completed
+    foreign trial through a robust two-component mixture prior. The package
+    computes the power-calibrated and conditional sample sizes, the budgeted
+    design (the largest prior weight whose type I error rate stays within a
+    prespecified error budget, with its sample size), exact operating
+    characteristics under a normal working model for continuous, binary, and
+    time-to-event endpoints, predictive probability of success, prior and
+    posterior effective sample sizes, an exact gamma-mixture model for
+    single-arm survival bridging, and simulation checks with individual-level
+    data. It is the R implementation of Wang, Li, and Wu, "Bayesian Sample
+    Size Determination for Bridging Studies Using Robust Mixture Priors".
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 3.6.0)
+Imports: stats
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+URL: https://github.com/runshu-W/bssd-bridging
+BugReports: https://github.com/runshu-W/bssd-bridging/issues
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0

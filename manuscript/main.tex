@@ -1,0 +1,446 @@
+% Manuscript prepared for submission to Contemporary Clinical Trials (Elsevier).
+% Class: elsarticle. '3p,12pt' gives the compact single-column journal layout
+%. The journal asks for double spacing in submitted manuscripts: compile
+% main-doublespaced.tex (identical source with the 'preprint,review,12pt' options).
+\documentclass[3p,12pt]{elsarticle}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\graphicspath{{../figures/}}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{lineno}
+\modulolinenumbers[5]
+
+\journal{Contemporary Clinical Trials}
+% first-page footer: date only (drops the class default "Preprint submitted to <journal>")
+\myfooter[R]{\today}
+\emergencystretch=3em
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
+
+\newtheorem{remark}{Remark}
+
+% notation macros
+\newcommand{\dstar}{\delta^{*}}
+\newcommand{\dv}{\tilde{\delta}_{2}}
+\newcommand{\dhat}{\hat{\delta}_{2}}
+\newcommand{\se}[1]{s_{#1}}
+
+\begin{document}
+\linenumbers
+
+\begin{frontmatter}
+
+\title{Bayesian Sample Size Determination for Bridging Studies Using Robust Mixture Priors}
+
+\author[a,d]{Runshu Wang}
+\author[b]{Ben Li}
+\author[a,c]{Hao Wu}
+\ead{wuhao@suat-sz.edu.cn}
+
+\affiliation[a]{organization={Faculty of Computer Science and Artificial Intelligence, Shenzhen University of Advanced Technology},
+  city={Shenzhen},
+  country={China}}
+\affiliation[b]{organization={Fosun Pharma},
+  city={Shanghai},
+  country={China}}
+\affiliation[c]{organization={Shenzhen Institute of Advanced Technology, Chinese Academy of Sciences},
+  city={Shenzhen},
+  country={China}}
+\affiliation[d]{organization={Department of Data Science and Artificial Intelligence, The Hong Kong Polytechnic University},
+  city={Hong Kong SAR},
+  country={China}}
+
+\begin{abstract}
+A bridging study tests whether a treatment effect shown in a completed foreign trial holds in a new region. Its sample size usually comes from a frequentist power calculation, which cannot formally use the foreign data. Bayesian borrowing can use those data, but it inflates the type I error rate. We describe a Bayesian sample size determination procedure for two-arm bridging studies. Following recent proposals, it prespecifies an upper bound on the type I error rate, the error budget. We give the local treatment effect a robust mixture prior with a weakly informative component and an informative component built from the foreign estimate, discounted for between-region heterogeneity. The study declares consistency when the posterior probability of consistency reaches a prespecified threshold. The prior weight is the largest value whose design stays within the budget, and the sample size gives the target power. Under a normal working model, the operating characteristics are exact for continuous, binary, and time-to-event endpoints. A frequentist test at the same type I error rate needs the same sample size. Borrowing saves patients through the relaxed rate and adds no power. At a common sample size, this budgeted design retains most of the precision gain of borrowing when the regions agree (23 of 28 effective patients per arm). When they conflict, it bounds bias and type I error inflation. In contrast, full borrowing from a sharp foreign prior raises the type I error rate to 0.24 and lowers interval coverage to 0.40. We provide retrospective sitagliptin and lenvatinib examples and Python code.
+\end{abstract}
+
+\begin{keyword}
+Bridging studies \sep Bayesian sample size determination \sep robust mixture prior \sep dynamic borrowing \sep probability of success \sep type I error inflation
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}\label{sec:intro}
+
+A bridging study asks whether a treatment effect established in one region also holds in another, despite differences in ethnicity, physiology, environment, or medical practice. The International Council for Harmonisation (ICH) E5 guideline \cite{ICHE5} formalized the concept. A supplemental study in the new region lets regulators decide whether the foreign conclusions extrapolate, without repeating the phase III program \cite{shih2001}. The ICH E17 guideline \cite{ICHE17} extended the concept to multi-regional trials. The US Food and Drug Administration (FDA) stresses that foreign evidence must be shown to apply locally \cite{MRCT_guidance}.
+
+Each established consistency criterion leads to its own sample size determination (SSD) approach for the bridging study. The local significance criterion requires the effect in the new region to be statistically significant on its own \cite{Gupta2011}. The fixed minimum criterion requires the effect to exceed a predefined threshold \cite{chow2012}. Within a multi-regional trial, the guidance of the Japanese Ministry of Health, Labour and Welfare (MHLW) \cite{MHLW} offers two methods. Method 1 asks that the Japanese subgroup retain a specified fraction of the all-region effect, and Method 2 that every region show the same direction of effect. Kawai et al.\ \cite{Kawai2007} and Quan et al.\ \cite{Quan2010} studied the corresponding sample size rules. These criteria come with frequentist formulas \cite{chow2017sample} and explicit type I error control. None of them, however, can formally use the completed foreign data, which can make them conservative in cost and duration \cite{chow2012}.
+
+Bayesian methods can bring the foreign data into the design through the prior. Whitehead et al.\ \cite{Whitehead2008} choose the smallest sample size at which a posterior success criterion is met when the anticipated data are observed. We adapt this criterion for exploratory planning. The robust meta-analytic-predictive (MAP) mixture prior of Schmidli et al.\ \cite{Schmidli2014} borrows strength from external data, and the new data update its weight. Power priors \cite{IbrahimChen2000} and commensurate priors \cite{Hobbs2011} are alternative ways to borrow \cite{Viele2014}. Liu et al.\ \cite{liu2002} gave a Bayesian evaluation of bridging evidence. Zeng et al.\ \cite{Zeng2020} and Hlavin et al.\ \cite{Hlavin2016} adjust the local significance level to the strength of the foreign evidence or the prior belief in it. He et al.\ \cite{He2026} calibrate a Bayesian adaptive design for a preservation fraction to a nominal type I error rate. A frequentist alternative down-weights nonlocal data in a weighted test \cite{huang2012design}, and a related Bayesian design addresses very rare diseases \cite{hampson2014}.
+
+Borrowing has a price, because under strict type I error control external information typically cannot add power \cite{KoppSchneider2020}. Borrowing that reduces the sample size therefore inflates the type I error rate, and the designer must decide how much to borrow. Several authors relax strict control in a prespecified way. Psioda and Ibrahim \cite{Psioda2019} take the largest power-prior weight that meets a Bayesian type I error constraint. Calderazzo et al.\ \cite{Calderazzo2024,Calderazzo2025} tie the amount of borrowing to an explicit upper bound on the type I error rate. The resulting decision is a frequentist test at the inflated level. Best et al.\ \cite{Best2021} use a robust mixture prior to assess efficacy in a subgroup of a confirmatory trial.
+
+We bring such an upper bound to the sample size problem of bridging. Our Bayesian SSD procedure for two-arm bridging studies has three steps (Figure~\ref{fig:workflow}). It first gives the local treatment effect a robust mixture prior, adapted to the consistency margins used in bridging and discounted for between-region heterogeneity. The study then declares consistency when the posterior probability of consistency, a directly interpretable quantity \cite{Spiegelhalter2004}, reaches a threshold. Finally, the prior weight is the largest value that keeps the type I error rate within a bound agreed in advance, the error budget. The same step sets the sample size for the target power.
+
+The procedure combines existing components. It proposes no new prior, and its borrowing rule is not new in principle. For bridging, it offers three advantages. First, a stated error budget, instead of a default value, sets the amount of borrowing. We report the design with the prior effective sample size (ESS), alongside the Bayesian design metrics recommended in the FDA draft guidance \cite{FDABayes2026}. Second, under a normal working model, a single search algorithm gives exact design calculations for continuous, binary, and time-to-event endpoints on a common scale. Third, a comparison at a common sample size shows what borrowing delivers. Against no borrowing and unbudgeted borrowing, the budgeted design retains most of the precision gain under agreement and bounds bias and type I error inflation under conflict.
+
+Section~\ref{sec:method} presents the method, Section~\ref{sec:sim} its operating characteristics, Section~\ref{sec:case} two retrospective examples, and Section~\ref{sec:disc} the limitations. Derivations, an exact conjugate model for single-arm survival bridging, and further numerical results and examples are in the Supplementary Material.
+
+\section{Methods}\label{sec:method}
+
+\begin{figure}[!htb]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\includegraphics[width=\textwidth]{workflow.pdf}
+\caption{Workflow of the procedure. The inputs (blue) define the robust mixture prior and the decision rule. For a given prior weight $w$, Algorithm~\ref{alg:unified} returns the sample size and the rejection boundary. Algorithm~\ref{alg:wstar} keeps the largest weight whose type I error rate stays within the error budget. The output (green) is the budgeted design, reported with its operating characteristics.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Setting, notation, and frequentist benchmark}\label{sec:setting}
+
+Consider a two-arm, randomized, controlled bridging study in the new (local) region with $1{:}1$ allocation and $n$ subjects per arm. Let $\delta_2$ denote the true local treatment effect on a suitable scale and $\delta_1$ the corresponding point estimate from the completed foreign trial, treated as fixed at the design stage. The bridging study estimates $\delta_2$ by $\dhat$. Throughout, we use the approximate sampling model
+\begin{equation}
+\dhat \mid \delta_2 \;\sim\; N\!\left(\delta_2,\, \se{2}^2(n)\right),
+\label{eq:sampling}
+\end{equation}
+where $\se{2}^2(n)$ is the endpoint-specific squared standard error in Table~\ref{tab:endpoints}. The effect is the mean difference for a continuous endpoint and the log odds ratio or the log hazard ratio (HR) otherwise, on the normal-approximation scale \cite{Spiegelhalter2004}. For a time-to-event endpoint, the design quantity is the total number of events $d$. Effects are oriented so that larger values indicate benefit (for example, $\delta = -\log \mathrm{HR}$).
+
+\begin{table}[ht]
+\centering
+\renewcommand{\baselinestretch}{1}\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Common normal-approximation scale for the three endpoint types. Here $p_T, p_C$ are the local event rates and $d_T, d_C$ are the numbers of events, with $d = d_T + d_C$. The foreign $\se{1}^2$ uses the same formulas applied to the foreign trial. At the design stage, the binary and time-to-event variances use plug-in design values (event rates, allocation, expected event split). The time-to-event approximation $4/d$ assumes $1{:}1$ allocation with similar event counts, and $1/d_T + 1/d_C \approx 4.5/d$ under $2{:}1$ allocation (Section~\ref{sec:case3}).}
+\label{tab:endpoints}
+\begin{tabular}{llll}
+\toprule
+Endpoint & Effect $\delta_2$ & Estimate $\dhat$ & $\se{2}^2$ \\
+\midrule
+Continuous & $\mu_T - \mu_C$ & difference in means & $2\sigma^2/n$ \\
+Binary & $\log\frac{p_T(1-p_C)}{p_C(1-p_T)}$ & log odds ratio & $\{n p_T(1-p_T)\}^{-1} + \{n p_C(1-p_C)\}^{-1}$ \\
+Time-to-event & $-\log(\lambda_T/\lambda_C)$ & log HR (partial likelihood) & $1/d_T + 1/d_C \approx 4/d$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Consistency means that the local effect exceeds the consistency margin $\dstar$, defined as the consistency fraction $\pi \in (0,1)$ of the foreign effect. The hypotheses are
+\begin{equation}
+H_0: \delta_2 \le \dstar \quad \text{vs.} \quad H_1: \delta_2 > \dstar, \qquad \dstar = \pi\,\delta_1 .
+\label{eq:hypotheses}
+\end{equation}
+The frequentist benchmark is the one-sided level-$\alpha$ test of \eqref{eq:hypotheses}, with target power $1 - \beta$ at an assumed local effect $\delta_a$. For a continuous endpoint, it gives the standard per-arm sample size \cite{chow2017sample,liu2002}
+\begin{equation}
+n \;=\; \frac{2\left(z_{1-\alpha} + z_{1-\beta}\right)^{2}\sigma^{2}}{\left(\delta_a - \pi\delta_1\right)^{2}},
+\label{eq:freqn}
+\end{equation}
+where $z_p$ is the standard normal percentile. The other endpoints follow from Table~\ref{tab:endpoints}.
+
+\subsection{Robust mixture prior and posterior}\label{sec:prior}
+
+The prior states what is known about the local effect before the bridging study. Because the foreign evidence may not apply locally, we assign $\delta_2$ a two-component mixture prior,
+\begin{equation}
+\pi(\delta_2) \;=\; (1-w)\, N\!\left(\delta_v,\, v_f\right) \;+\; w\, N\!\left(\delta_1,\, v_g\right),
+\qquad w \in [0,1].
+\label{eq:prior}
+\end{equation}
+The \emph{informative} component carries the foreign evidence. The \emph{weakly informative} component is centered at a neutral value $\delta_v$, zero in every example below, and has a large variance $v_f$. The prior weight $w$ can be read as the prior probability that the foreign evidence applies locally.
+
+The informative component takes the foreign effect as the reference and lets the local effect drift from it. Let $\theta_1$ be the true foreign effect. Under a flat prior, the completed foreign trial gives $\theta_1 \sim N(\delta_1, \se{1}^2)$, where $\se{1}^2$ is the squared standard error of the foreign estimate. Given $\theta_1$, the local effect follows $\delta_2 \mid \theta_1 \sim N(\theta_1, \tau^2)$. Integrating out $\theta_1$ gives the informative component $N(\delta_1, v_g)$ with
+\begin{equation}
+v_g \;=\; \se{1}^2 + \tau^2,
+\label{eq:vg}
+\end{equation}
+where the between-region heterogeneity $\tau$ is the anticipated standard deviation of the drift $\delta_2 - \theta_1$. Supplementary Section~S1 relates this model to the exchangeable-regions parameterization of the MAP prior \cite{Neuenschwander2010}, under which the one-study predictive variance is $\se{1}^2 + 2\tau_{\mathrm{ex}}^2$, and to power and commensurate priors. The discount $\tau^2$ plays the same role as in MAP priors \cite{Neuenschwander2010,Schmidli2014} and prevents a large foreign trial from overwhelming the local data. In practice, $\tau$ can be set from plausible region-to-region variation. For example, $\tau = 0.25\,\delta_1$ makes a drift of $\pm 50\%$ of the foreign effect the approximate $95\%$ range of $\delta_2 - \theta_1$.
+
+Each normal component is conjugate under \eqref{eq:sampling}, so the posterior is again a two-component normal mixture,
+\begin{equation}
+\pi(\delta_2 \mid \dhat) \;=\; (1-\tilde{w})\, N\!\left(m_f,\, V_f\right) + \tilde{w}\, N\!\left(m_g,\, V_g\right),
+\label{eq:posterior}
+\end{equation}
+where each component is updated by the usual precision weighting,
+\begin{equation}
+V_j = \left(\frac{1}{\se{2}^2} + \frac{1}{v_j}\right)^{-1}, \qquad
+m_j = V_j \left(\frac{\dhat}{\se{2}^2} + \frac{c_j}{v_j}\right), \qquad j \in \{f, g\},
+\label{eq:components}
+\end{equation}
+with $(c_f, c_g) = (\delta_v, \delta_1)$.
+
+The updated weight $\tilde{w}$ is the posterior probability of the informative component. It depends on how well each component predicts the observed estimate, as measured by its prior-predictive (marginal) density,
+\begin{equation}
+\tilde{w} \;=\; \frac{w\, \ell_g(\dhat)}{w\, \ell_g(\dhat) + (1-w)\, \ell_f(\dhat)},
+\qquad
+\begin{aligned}
+\ell_g(\dhat) &= N\!\left(\dhat;\, \delta_1,\, v_g + \se{2}^2\right), \\
+\ell_f(\dhat) &= N\!\left(\dhat;\, \delta_v,\, v_f + \se{2}^2\right).
+\end{aligned}
+\label{eq:weights}
+\end{equation}
+Equation \eqref{eq:weights} makes the borrowing \emph{dynamic}. If the local estimate conflicts with the foreign effect, $\ell_g(\dhat)$ is small, $\tilde{w}$ shrinks, and the analysis reverts toward the weakly informative component.
+
+The decision uses the posterior probability of consistency, the probability that the local effect exceeds the margin given the local estimate,
+\begin{equation}
+\Pr\left(\delta_2 > \dstar \mid \dhat\right)
+= (1-\tilde{w})\,\Phi\!\left(\frac{m_f - \dstar}{\sqrt{V_f}}\right)
++ \tilde{w}\,\Phi\!\left(\frac{m_g - \dstar}{\sqrt{V_g}}\right).
+\label{eq:postprob}
+\end{equation}
+Supplementary Section~S1 gives the derivations. Supplementary Section~S2 gives a gamma-mixture treatment of the single-arm survival case that is exact under complete follow-up (limitations in Section~\ref{sec:disc}).
+
+\subsection{Decision rule and sample size criteria}\label{sec:design}
+
+The decision rule fixes how much posterior evidence is required. The bridging study declares consistency if the posterior probability of consistency reaches a prespecified threshold $\eta$ (for example, $0.95$):
+\begin{equation}
+\text{declare consistency} \iff \Pr\left(\delta_2 > \dstar \mid \dhat\right) \ge \eta .
+\label{eq:decision}
+\end{equation}
+The known-variance normal likelihood has a monotone likelihood ratio, so \eqref{eq:postprob} is strictly increasing in $\dhat$ for every prior (Supplementary Section~S1). Rule \eqref{eq:decision} therefore declares consistency exactly when $\dhat$ exceeds the rejection boundary $b(n) = \min\{\dhat : \Pr(\delta_2 > \dstar \mid \dhat) \ge \eta\}$, so its operating characteristics are analytic.
+
+Two sample size criteria follow. The first asks how often the study declares consistency when the treatment works locally. The second asks only whether one anticipated result would be decisive.
+
+The first criterion is power-calibrated, and we recommend it for confirmatory bridging studies. It takes the smallest sample size that reaches the target power $1 - \beta$ at the assumed local effect $\delta_a$,
+\begin{equation}
+n_{\mathrm{pow}} \;=\; \min\left\{\, n:\ \Pr\left(\dhat > b(n) \mid \delta_2 = \delta_a,\, n\right) \ge 1 - \beta \,\right\}.
+\label{eq:ssdpow}
+\end{equation}
+We report this design with its realized type I error rate, the probability of declaring consistency when the local effect equals the margin. The FDA draft guidance asks for this rate in any design that borrows \cite{FDABayes2026}. At $w = 0$, the criterion reproduces \eqref{eq:freqn} up to the negligible pull of the weakly informative component ($199$ against $198$ per arm in Section~\ref{sec:simresults}). The assumed local effect is a design choice. Section~\ref{sec:sim} uses $\delta_a = \delta_1$ as the reference case, and the case studies use the more conservative $\delta_a = 0.8\,\delta_1$.
+
+The second criterion is the conditional criterion of Whitehead et al.\ \cite{Whitehead2008}. The investigator specifies a \emph{design value} $\dv$, the anticipated local estimate. The sample size is the smallest $n$ at which observing $\dv$ would be decisive,
+\begin{equation}
+n_{\mathrm{B}} \;=\; \min\left\{\, n:\ \Pr\left(\delta_2 > \dstar \mid \dhat = \dv,\, n\right) \ge \eta \,\right\}.
+\label{eq:ssd}
+\end{equation}
+Criterion \eqref{eq:ssd} suits exploratory planning but does not guarantee power. At the resulting $n$, the design value sits on the rejection boundary, so a true effect equal to $\dv$ is detected only about half the time (Section~\ref{sec:simresults}).
+
+Algorithm~\ref{alg:unified} solves both searches exactly for all three endpoint types through Table~\ref{tab:endpoints}. We also report the predictive probability of success (PPoS), or assurance \cite{OHagan2005}, the probability of declaring consistency averaged over the heterogeneity-aware design prior $N(\delta_1, \se{1}^2 + \tau^2)$.
+
+\begin{algorithm}[ht]
+\renewcommand{\baselinestretch}{1}\small
+\caption{Bayesian sample size search (either sample size criterion, all endpoint types)}
+\label{alg:unified}
+\begin{algorithmic}[1]
+\State \textbf{Input:} endpoint mapping $(\dhat, \se{2}^2(\cdot))$ from Table~\ref{tab:endpoints}, with design plug-in values for binary and time-to-event endpoints; foreign estimate $\delta_1$ with $\se{1}^2$; heterogeneity $\tau$; weakly informative center $\delta_v$ and variance $v_f$; prior weight $w$; margin $\dstar = \pi\delta_1$; threshold $\eta$; criterion $C(n)$ with target $c^{*}$; range $[n_{\min}, n_{\max}]$ (default $n_{\min} = 2$).
+\Statex \hspace{\algorithmicindent} \emph{power-calibrated \eqref{eq:ssdpow}:} $C(n) = \Pr(\dhat > b(n) \mid \delta_2 = \delta_a)$, $c^{*} = 1-\beta$;
+\Statex \hspace{\algorithmicindent} \emph{conditional \eqref{eq:ssd}:} $C(n) = \Pr(\delta_2 > \dstar \mid \dhat = \dv, n)$ by \eqref{eq:weights}--\eqref{eq:postprob}, $c^{*} = \eta$.
+\State Set $v_g \gets \se{1}^2 + \tau^2$.
+\If{$C(n_{\max}) < c^{*}$} \State scan all $n \in [n_{\min}, n_{\max}]$; \Return first success, else ``infeasible'' \Comment{$C$ may be non-monotone in $n$}\EndIf
+\State $(\ell, u) \gets (n_{\min}, n_{\max})$
+\While{$u - \ell > 1$} \Comment{bisection upper bound}
+    \State $n \gets \lfloor (\ell + u)/2 \rfloor$;\ \ \textbf{if} $C(n) \ge c^{*}$ \textbf{then} $u \gets n$ \textbf{else} $\ell \gets n$
+\EndWhile
+\State \Return smallest $n \in [n_{\min}, u]$ with $C(n) \ge c^{*}$ \Comment{exact scan from $n_{\min}$; for time-to-event endpoints, $n$ is the number of events $d$}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Prior weight and the error budget}\label{sec:weight}
+
+The prior weight sets the amount of borrowing, but it cannot be estimated at the design stage. Full borrowing is not credible in general. With $w = 1$ and a large foreign trial, the informative component alone can satisfy \eqref{eq:decision} under the conditional criterion. The design then degenerates to an arbitrarily small study, as it does when $\tau \to 0$ (Supplementary Table~S4).
+
+We therefore tie the weight to the price of borrowing, the type I error rate at the margin, $\alpha(w, n) = 1 - \Phi\{(b(n) - \dstar)/\se{2}(n)\}$. Over the sample sizes of practical interest ($n \ge 10$ in Section~\ref{sec:sim}; Supplementary Section~S3.8), it increases with $w$.
+
+The error budget $\alpha_{\max}$ is a prespecified upper bound on this rate, agreed with the regulator in advance, of the kind used in \cite{Calderazzo2024,Calderazzo2025}. Given the budget, we recommend the \emph{budgeted design}. Its prior weight is $w^{*} = \sup\{w : \alpha(w, n_{\mathrm{pow}}(w)) \le \alpha_{\max}\}$, the largest weight whose power-calibrated sample size respects the budget. Its sample size is $n_{\mathrm{pow}}(w^{*})$. We accompany it with sensitivity analyses over $w$ and $\tau$ (Section~\ref{sec:case}, Supplementary Table~S4). The values $\alpha_{\max} = 0.075$ and $0.10$ used below are illustrations, not regulatory thresholds (Supplementary Section~S1).
+
+The FDA draft guidance recommends the prior ESS rather than the inflation as the measure of borrowing \cite{FDABayes2026}. Accordingly, we report the ESS of the informative component, its information expressed as a number of local patients ($2\sigma^2/v_g = 27.6$ per arm in Section~\ref{sec:sim}; Supplementary Table~S8). We treat the budget only as a frequentist constraint. When the discount alone keeps the inflation within the budget, the rule returns $w^{*} = 1$ (Table~\ref{tab:powcal} at $\alpha_{\max} = 0.10$). The analysis prior then loses the conflict protection of \eqref{eq:weights}. An upper limit on $w$ below one restores it at no cost in sample size (Supplementary Section~S1).
+
+Algorithm~\ref{alg:wstar} computes $w^{*}$ by a grid scan followed by bisection, because $\alpha(w, n_{\mathrm{pow}}(w))$ need not be monotone in $w$. It reports the number of feasibility switches along the grid as a check (at most one in every scenario of this paper).
+
+\begin{algorithm}[!htb]
+\renewcommand{\baselinestretch}{1}\small
+\caption{Budgeted design: joint search for $(w^{*}, n)$}
+\label{alg:wstar}
+\begin{algorithmic}[1]
+\State \textbf{Input:} inputs of Algorithm~\ref{alg:unified} except $w$; assumed local effect $\delta_a$ and target power $1 - \beta$; budget $\alpha_{\max}$; grid size $G$ (default $201$); refinement steps $K$ (default $40$).
+\State Define $A(w)$: run Algorithm~\ref{alg:unified} with criterion \eqref{eq:ssdpow} at weight $w$ to obtain $n_{\mathrm{pow}}(w)$ and its boundary $b$; return $1 - \Phi\{(b - \dstar)/\se{2}(n_{\mathrm{pow}}(w))\}$.
+\For{$i = 0, \dots, G - 1$} \Comment{feasibility on the grid}
+    \State $w_i \gets i/(G - 1)$;\ \ $f_i \gets [\,A(w_i) \le \alpha_{\max}\,]$
+\EndFor
+\If{no $f_i$ is true} \State \Return ``infeasible'' \Comment{$\alpha_{\max}$ below the no-borrowing level}\EndIf
+\State $i^{*} \gets \max\{i : f_i \text{ true}\}$;\ \ \textbf{if} $i^{*} = G - 1$ \textbf{then} \Return $(1,\ n_{\mathrm{pow}}(1))$ \Comment{budget not binding}
+\State $(\ell, u) \gets (w_{i^{*}},\, w_{i^{*}+1})$
+\For{$k = 1, \dots, K$} \Comment{bisection in the last feasible interval}
+    \State $m \gets (\ell + u)/2$;\ \ \textbf{if} $A(m) \le \alpha_{\max}$ \textbf{then} $\ell \gets m$ \textbf{else} $u \gets m$
+\EndFor
+\State \Return $w^{*} = \ell$,\ $n = n_{\mathrm{pow}}(\ell)$, and the number of switches in $(f_i)$ \Comment{more than one flags a non-monotone map}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{remark}
+Calibrating $\eta$ exactly so that $\alpha(w, n)$ equals a nominal level $\alpha_0$ removes the benefit of borrowing entirely. The boundary then equals the frequentist critical value, which reproduces the frequentist benchmark and its sample size. The one-sided known-variance normal model \eqref{eq:sampling} admits a uniformly most powerful test. No rule that uses the external information can therefore gain power at the assumed local effect without inflating the type I error rate at the margin \cite{KoppSchneider2020}.
+\end{remark}
+
+\begin{remark}
+When the budget binds at $w^{*}$, the boundary coincides with the level-$\alpha_{\max}$ critical value, $b(n) = \dstar + z_{1-\alpha_{\max}}\,\se{2}(n)$. Criterion \eqref{eq:ssdpow} then gives $n_{\mathrm{pow}}(w^{*}) = \lceil 2(z_{1-\alpha_{\max}} + z_{1-\beta})^{2}\sigma^{2}/(\delta_a - \dstar)^{2} \rceil$ up to the pull of the weakly informative component. The sample size of the budgeted design is therefore the frequentist sample size at level $\alpha_{\max}$, and the mixture determines $w^{*}$ but not $n$. The insensitivity of this sample size to $\tau$ is thus structural.
+\end{remark}
+
+\section{Operating characteristics}\label{sec:sim}
+
+\subsection{Setup}\label{sec:simsetup}
+
+We evaluate the design for a continuous endpoint. The other endpoints behave analogously on the transformed scale (Supplementary Section~S3). The foreign trial has $\delta_1 = 0.5$, $\sigma = 1$, and $n_1 = 200$ per arm, so $\se{1}^2 = 2\sigma^2/n_1 = 0.01$. The between-region heterogeneity is $\tau = 0.25$, giving $v_g = 0.0725$. This value is deliberately twice the $0.25\,\delta_1$ heuristic of Section~\ref{sec:prior}, so the illustration errs toward weaker borrowing. Supplementary Table~S4 spans $\tau \in [0.1, 0.5]$. The weakly informative component has $\delta_v = 0$ and $v_f = 10\sigma^2$. The consistency fraction is $\pi = 0.5$, so $\dstar = 0.25$.
+
+Because \eqref{eq:postprob} is analytic, the operating characteristics carry no Monte Carlo error. Throughout, ``exact'' means exact under the normal working model \eqref{eq:sampling}. Supplementary Section~S3.7 checks this model against simulated individual-level trials with estimated variances. It is adequate, within $0.01$ ($0.02$ in the conservative direction at $2{:}1$ allocation), for every design in this paper and for binary and time-to-event designs with moderate event counts. With fewer than about ten expected events in a cell, however, it overstates the type I error rate and power (Section~\ref{sec:disc}).
+
+\subsection{Sample size and type I error rate}\label{sec:simresults}
+
+Borrowing lowers the sample size and raises the realized type I error rate. Table~\ref{tab:powcal} reports the recommended confirmatory designs, the power-calibrated designs \eqref{eq:ssdpow} at fixed weights and the budgeted designs of Section~\ref{sec:weight}. The frequentist benchmark at $\alpha = 0.077$ also requires $165$ per arm. In strict frequentist terms, the reduction from $198$ reflects the relaxed type I error rate, not added power (Remark~1). Likewise, the budgeted design's $n = 167$ is the frequentist sample size at $\alpha_{\max} = 0.075$ ($166.5$, Remark~2).
+
+A misspecified variance affects the design with or without borrowing (Supplementary Table~S7). With a true $\sigma = 1.25$, the type I error rate of the fixed budgeted design is $0.125$, against $0.094$ without borrowing. Borrowing also pulls the posterior mean toward $\delta_1$, by $0.028$ at the margin.
+
+\begin{table}[ht]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\caption{Recommended confirmatory designs. The fixed-weight rows give the power-calibrated sample sizes \eqref{eq:ssdpow} ($80\%$ power at $\delta_a = \delta_1$, $\eta = 0.95$) with the realized type I error rate at the margin. The rows in bold are the budgeted designs, with $w^{*} = \sup\{w : \alpha(w, n_{\mathrm{pow}}(w)) \le \alpha_{\max}\}$. The scenario is that of Section~\ref{sec:simsetup} ($\tau = 0.25$, twice the $0.25\,\delta_1$ heuristic). PPoS integrates over the design prior $N(\delta_1, \se{1}^2 + \tau^2)$, so it is conditional on transferability. At $n = 165$, it is $0.54$ under the unconditional full-mixture design prior and $0.49$ under a pessimistic design prior centered at $0.8\,\delta_1$ (Supplementary Section~S1). The informative component has an ESS of $2\sigma^2/v_g = 27.6$ patients per arm.}
+\label{tab:powcal}
+\begin{tabular}{lcccc}
+\toprule
+ & $w$ & $n_{\mathrm{pow}}$ & $\alpha$ at $\dstar$ & PPoS \\
+\midrule
+\multirow{5}{*}{fixed weight} & 0 & 199 & 0.050 & 0.62 \\
+ & 0.25 & 171 & 0.071 & 0.62 \\
+ & 0.50 & 165 & 0.077 & 0.63 \\
+ & 0.75 & 162 & 0.080 & 0.63 \\
+ & 1 & 161 & 0.081 & 0.63 \\
+\midrule
+\textbf{budgeted, $\boldsymbol{\alpha_{\max} = 0.075}$} & \boldmath$w^{*} = 0.39$ & \textbf{167} & \textbf{0.075} & \textbf{0.62} \\
+\textbf{budgeted, $\boldsymbol{\alpha_{\max} = 0.10}$} & \boldmath$w^{*} = 1$ & \textbf{161} & \textbf{0.081} & \textbf{0.63} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As Section~\ref{sec:design} anticipates, the conditional criterion \eqref{eq:ssd} gives power near $50\%$ at a true effect equal to the design value, whatever the weight (Supplementary Tables~S2, S3, and~S5). A design prior that omits $\tau$ overstates the PPoS substantially ($0.89$ against $0.71$ at $\dv = 0.35$, $\eta = 0.95$, $w = 0.5$; Supplementary Table~S3). Supplementary Figure~S1 shows success-probability curves for all three endpoint types under a weaker local truth.
+
+\subsection{Agreement, conflict, and what the budgeted design adds}\label{sec:conflict}
+
+Dynamic borrowing responds only to marked conflict and does not protect the decision. Figure~\ref{fig:conflict} shows this for the $w = 0.5$ conditional design with $n = 63$ (Supplementary Table~S5). Near agreement with the foreign effect, the weight rises to $0.91$ and the posterior mean tracks the full-borrowing analysis. Under marked conflict, the weight collapses and the posterior mean reverts to the no-borrowing line. This is the characteristic robust MAP pattern \cite{Schmidli2014}. Mild conflict is not down-weighted ($\tilde{w} = 0.75$ at $\dhat = 0$; $0.48$ at $-0.2$). The rule does not declare consistency there (posterior probability $0.21$), but this adds no safeguard. The decision reduces to the boundary $b(n)$, and the frequentist benchmark at the matched realized level makes the same call at every $\dhat$.
+
+The mixture adds its value at the estimation stage. Table~\ref{tab:addedvalue} compares the budgeted design with no borrowing and with unbudgeted borrowing at the common sample size $n = 167$. The comparison covers the main scenario ($\tau = 0.25$, informative-component ESS $28$ per arm) and a sharper foreign prior ($\tau = 0.10$, ESS $100$).
+
+When the regions agree ($\delta_2 = \delta_1$), the budgeted design retains most of the precision gain that borrowing can deliver. Its root mean squared error (RMSE) is $0.096$, against $0.109$ without borrowing and $0.094$ under full borrowing. The posterior carries the information of $23$ additional patients per arm, of the $28$ that the informative component is worth. The gain is about the same under the sharper prior ($+24$). There, the updated weight at $\dhat = \delta_1$ is lower ($0.45$ against $0.87$), but each unit of weight carries more information.
+
+When the regions conflict ($\delta_2 = 0$), the price is bounded. In the main scenario, the bias is $+0.04$ and the coverage $0.93$, against $+0.07$ and $0.91$ under full borrowing. Under the sharp prior, they are $+0.005$ and $0.945$, against $+0.19$ and $0.40$. There, the type I error rate stays at the budgeted $0.075$ instead of $0.19$ ($w = 0.5$) or $0.24$ ($w = 1$). The budget rule contains this rate, which the mixture form alone does not.
+
+\begin{figure}[!htb]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\includegraphics[width=0.78\textwidth]{conflict.png}
+\caption{Dynamic borrowing under conflict between prior and data ($w = 0.5$ conditional design, $n = 63$). \textbf{A}: Updated weight $\tilde{w}$ against the observed local estimate. The dotted line marks the foreign effect $\delta_1 = 0.5$. \textbf{B}: Posterior mean of $\delta_2$ for no borrowing, the mixture, and full borrowing. The dashed gray line is the identity.}
+\label{fig:conflict}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\caption{What the budgeted design adds at a common sample size ($n = 167$ per arm; $\eta = 0.95$; scenario of Section~\ref{sec:simsetup} with $\tau = 0.25$, and a sharper foreign prior with $\tau = 0.10$). ``Budgeted'' is the solution $w^{*}$ at $\alpha_{\max} = 0.075$. Bias, RMSE, and $95\%$ credible-interval coverage refer to the posterior mean and interval as estimators of $\delta_2$. ``ESS beyond $n$'' is the information that the posterior carries beyond the local data, in patients per arm (Supplementary Section~S3.8). Rows in bold are the budgeted design.}
+\label{tab:addedvalue}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{llcccccccc}
+\toprule
+ & & & & \multicolumn{3}{c}{conflict: $\delta_2 = 0$} & \multicolumn{3}{c}{agreement: $\delta_2 = \delta_1$} \\
+\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+$\tau$ (ESS) & analysis & $\alpha$ at $\dstar$ & power at $\delta_1$ & bias & RMSE & cover. & RMSE & cover. & ESS beyond $n$ \\
+\midrule
+\multirow{4}{*}{0.25 (28)} & no borrowing, $w = 0$ & 0.050 & 0.74 & $\phantom{+}0.000$ & 0.109 & 0.95 & 0.109 & 0.95 & $\phantom{+0}0$ \\
+ & \textbf{budgeted, \boldmath$w^{*} = 0.39$} & \textbf{0.075} & \textbf{0.80} & \boldmath$+0.040$ & \textbf{0.118} & \textbf{0.93} & \textbf{0.096} & \textbf{0.96} & \boldmath$+23$ \\
+ & unbudgeted, $w = 0.5$ & 0.077 & 0.80 & $+0.046$ & 0.119 & 0.93 & 0.095 & 0.96 & $+24$ \\
+ & full borrowing, $w = 1$ & 0.081 & 0.81 & $+0.071$ & 0.118 & 0.91 & 0.094 & 0.97 & $+28$ \\
+\midrule
+\multirow{4}{*}{0.10 (100)} & no borrowing, $w = 0$ & 0.050 & 0.74 & $\phantom{+}0.000$ & 0.109 & 0.95 & 0.109 & 0.95 & $\phantom{+0}0$ \\
+ & \textbf{budgeted, \boldmath$w^{*} = 0.043$} & \textbf{0.075} & \textbf{0.80} & \boldmath$+0.005$ & \textbf{0.114} & \textbf{0.95} & \textbf{0.096} & \textbf{0.97} & \boldmath$+24$ \\
+ & unbudgeted, $w = 0.5$ & 0.192 & 0.92 & $+0.049$ & 0.148 & 0.89 & 0.072 & 0.98 & $+86$ \\
+ & full borrowing, $w = 1$ & 0.238 & 0.94 & $+0.187$ & 0.199 & 0.40 & 0.068 & 0.99 & $+100$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with established bridging approaches}\label{sec:compare}
+
+At equal power, a design needs fewer patients only if it declares consistency more often at the margin. Table~\ref{tab:compare} orders the designs by that probability. Supplementary Figure~S3 extends the comparison over $n$.
+
+The MHLW criteria are defined within a multi-regional trial, where the overall test controls the type I error rate \cite{MHLW,Quan2010}. To place them beside single-region designs, we use a \emph{fixed-reference retention rule} adapted from Method 1 and defined in Table~\ref{tab:compare}. Method 2 has no single-region analogue.
+
+The two established rules need the fewest patients and are the most permissive. The retention rule needs $23$ patients per arm. It has no significance component, so it declares consistency with probability $0.5$ at the margin for every $n$. This is a property of the standalone adaptation, not of the MHLW evaluation within a significant multi-regional trial. The local significance test needs $63$ and declares consistency with probability $0.289$.
+
+The budgeted design fixes this probability in advance. With $\alpha_{\max} = 0.075$, it needs $167$ patients per arm, against $198$ for the frequentist benchmark at the $0.05$ level. With $\alpha_{\max} = 0.10$ and the sharper prior ($\tau = 0.10$), it needs $145$. The frequentist benchmark at the matched level needs the same sample size. Borrowing adds precision, not power. Under agreement, the two budgeted designs have RMSE $0.096$ and $0.094$, below the $0.101$ of the $198$-patient test. Under conflict, the RMSE rises to $0.118$ and $0.129$.
+
+\begin{table}[ht]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\caption{Comparison with established bridging approaches in the scenario of Section~\ref{sec:simsetup} ($\delta_1 = 0.5$, $\sigma = 1$, $\pi = 0.5$). Every design has $80\%$ power at $\delta_2 = \delta_1$. Rows are ordered by the probability of declaring consistency at the margin $\dstar$, computed analytically under \eqref{eq:sampling}. RMSE is the root mean squared error of the estimate of $\delta_2$ under agreement ($\delta_2 = \delta_1$) and under conflict ($\delta_2 = 0$). The estimate is the posterior mean for the budgeted designs and $\dhat$ for the other designs. The retention rule is a single-region adaptation of MHLW Method 1, not the within-trial MHLW evaluation. Within a multi-regional trial, the all-region effect is a random estimate correlated with the Japanese-subgroup effect. The retention rule declares consistency if $\dhat \ge \pi\delta_1$, with the foreign estimate treated as fixed. Its sample size makes this happen with probability $0.8$ at $\delta_2 = \delta_1$. The local significance test is a one-sided test of $\delta_2 > 0$. The frequentist benchmark is defined in Section~\ref{sec:setting}. The design with $\alpha_{\max} = 0.10$ uses the sharper foreign prior of Table~\ref{tab:addedvalue} ($\tau = 0.10$). Under the main-scenario prior ($\tau = 0.25$), that budget does not bind and the design has $w^{*} = 1$ and $n = 161$ (Table~\ref{tab:powcal}). Rows in bold are the proposed designs.}
+\label{tab:compare}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr\textwidth-215pt\relax}cccc}
+\toprule
+ & & Probability & \multicolumn{2}{c}{RMSE under} \\
+\cmidrule(lr){4-5}
+Design & $n$/arm & at $\dstar$ & agreement & conflict \\
+\midrule
+Retention rule adapted from MHLW Method 1 & 23 & 0.500 & 0.295 & 0.295 \\
+Local significance test, $\alpha = 0.025$ & 63 & 0.289 & 0.178 & 0.178 \\
+\textbf{Budgeted, \boldmath$\alpha_{\max} = 0.10$ ($\tau = 0.10$, $w^{*} = 0.093$)} & \textbf{145} & \textbf{0.100} & \textbf{0.094} & \textbf{0.129} \\
+Frequentist benchmark, matched level $\alpha = 0.10$ & 145 & 0.100 & 0.117 & 0.117 \\
+\textbf{Budgeted, \boldmath$\alpha_{\max} = 0.075$ ($\tau = 0.25$, $w^{*} = 0.39$)} & \textbf{167} & \textbf{0.075} & \textbf{0.096} & \textbf{0.118} \\
+Frequentist benchmark, matched level $\alpha = 0.075$ & 167 & 0.075 & 0.109 & 0.109 \\
+Frequentist benchmark, $\alpha = 0.05$ & 198 & 0.050 & 0.101 & 0.101 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Case studies}\label{sec:case}
+
+We apply the procedure retrospectively to two bridging settings, a Japanese program with a continuous endpoint (sitagliptin) and a Chinese oncology program with a time-to-event endpoint (lenvatinib). In each case, the prior uses only the foreign trial, and the design value is fixed before looking at the local results. The completed local studies are context, not validation, because each was sized for its own objective.
+
+Both cases use the consistency fraction $\pi = 0.5$, the retention fraction recommended by the MHLW guidance \cite{MHLW} and usual in the literature \cite{Quan2010}. The threshold is $\eta = 0.95$, and the heterogeneity is $\tau = 0.25\,\delta_1$. The design value is $\dv = \delta_a = 0.8\,\delta_1$, a moderately conservative value that discounts the optimism of a single foreign estimate. Table~\ref{tab:caseinputs} lists every input with its source and marks our assumptions. For each case, we report the power-calibrated sample size \eqref{eq:ssdpow} at $80\%$ power ($\delta_a = \dv$) with its realized type I error rate. We also report the budgeted design of Algorithm~\ref{alg:wstar} at $\alpha_{\max} = 0.075$ (Figure~\ref{fig:case}). Supplementary Figure~S2 shows the conditional-criterion curves.
+
+\begin{table}[!htb]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\caption{Case-study inputs. Values marked $\dagger$ are our assumptions. All others are taken or computed from the cited publications. $\se{1}^2$ uses the formulas of Table~\ref{tab:endpoints}. For lenvatinib, $\se{1}$ is recovered from the reported $99\%$ confidence interval (CI), and $\delta_1 = -\log 0.21$ is carried at full precision in all calculations.}
+\label{tab:caseinputs}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{6.1cm}>{\raggedright\arraybackslash}p{6.1cm}}
+\toprule
+ & Sitagliptin & Lenvatinib \\
+\midrule
+Foreign trial and contrast & Aschner et al.\ \cite{Aschner2006}: global monotherapy, 741 randomized, 24 weeks; 100~mg ($n_1 = 229$) vs.\ placebo & Schlumberger et al.\ \cite{Schlumberger2015} (SELECT): global, 392 randomized $2{:}1$; lenvatinib vs.\ placebo, 220 events at analysis \\
+Endpoint, time point & HbA1c change, week 24 & progression-free survival \\
+$\delta_1$ (reported) & 0.79\% placebo-subtracted & $\mathrm{HR} = 0.21$ (99\% CI 0.14--0.31); $\delta_1 = -\log 0.21 = 1.561$ \\
+$\sigma$; $\se{1}^2$ & 0.90\%$^{\dagger}$; $2\sigma^2/229 = 0.0071$ & not used; $\{\log(0.31/0.14)/5.152\}^2 = 0.0238$ \\
+$\tau = 0.25\,\delta_1$; $v_g$ & 0.20; 0.046 & 0.390; 0.176 \\
+$\dstar = 0.5\,\delta_1$; $\dv = 0.8\,\delta_1$ & 0.395; 0.63\% & 0.780 ($\mathrm{HR} \approx 0.46$); 1.248 ($\mathrm{HR} \approx 0.29$) \\
+$\delta_v$; $v_f$ & 0; $10\sigma^2 = 8.1$ & 0; 10 \\
+Local $\se{2}^2$ & $2\sigma^2/n$ ($1{:}1$) & $4.5/d$ ($2{:}1$) \\
+Local study (context only) & Nonaka et al.\ \cite{Nonaka2008}: 12 weeks, $\approx 76$ per arm, $-1.05\%$ (0.84--1.27) & Zheng et al.\ \cite{Zheng2021}: 151 patients ($2{:}1$), 104 events targeted, $\approx 76$ at early stop; $\mathrm{HR} = 0.16$ (0.10--0.26) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Sitagliptin (type 2 diabetes).}\label{sec:case2} The foreign evidence is the pivotal global monotherapy trial of Aschner et al.\ \cite{Aschner2006}. In the 100~mg arm ($n_1 = 229$), the placebo-subtracted reduction in glycated hemoglobin (HbA1c) at 24 weeks was $\delta_1 = 0.79\%$. This gives the margin $\dstar = 0.395\%$ and the design value $\dv = 0.63\%$. Without borrowing, the power-calibrated sample size is $180$ per arm ($\alpha = 0.049$). Unbudgeted borrowing with $w = 0.5$ would need only $101$ per arm, but its type I error rate is $0.152$, an inflation too large for a confirmatory bridging study. The budgeted design (Figure~\ref{fig:case}A) has $w^{*} = 0.10$ and $n = 151$ per arm at $\alpha = 0.075$. This is a $16\%$ saving, paid for by an agreed inflation from $0.049$ to $0.075$.
+
+The Japanese monotherapy trial of Nonaka et al.\ \cite{Nonaka2008} enrolled $\approx 76$ per arm and measured HbA1c at 12 weeks instead of 24. It was sized for superiority over placebo. The power-calibrated sample size falls to $76$ only at $w = 0.89$, where the type I error rate is $0.22$. The trial observed a placebo-subtracted reduction of $1.05\%$ ($95\%$ confidence interval (CI) $0.84$--$1.27$), far beyond the margin. Retrospectively, $\Pr(\delta_2 > \dstar \mid \dhat) > 0.999$ with or without borrowing. The 12-week effect so far exceeds the 24-week foreign effect that the time-point mismatch does not alter this conclusion.
+
+\begin{figure}[!htb]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\includegraphics[width=0.70\textwidth]{Casestudy.png}
+\caption{Power-calibrated designs \eqref{eq:ssdpow} ($80\%$ power at $\delta_a = \dv$, $\eta = 0.95$) against the prior weight $w$. Diamonds mark the budgeted designs ($\alpha_{\max} = 0.075$). \textbf{A}: Sitagliptin \cite{Aschner2006}. The open circle marks the weight at which the required sample size first falls to that of the actual Japanese study \cite{Nonaka2008}. \textbf{B}: Lenvatinib \cite{Schlumberger2015}, with the required total number of events under $2{:}1$ allocation. The lines mark the events targeted by the actual Chinese trial and the approximate number at its early stop \cite{Zheng2021}. The actual studies are shown for external comparison only.}
+\label{fig:case}
+\end{figure}
+
+\emph{Lenvatinib (thyroid cancer, time-to-event endpoint).}\label{sec:case3} The foreign evidence is the global SELECT trial of Schlumberger et al.\ \cite{Schlumberger2015}, which enrolled no patients from China \cite{Zheng2021}. For progression-free survival, it reported $\mathrm{HR} = 0.21$ ($99\%$ CI $0.14$--$0.31$). On the working scale, this gives $\delta_1 = 1.561$, the margin $\dstar = 0.780$ ($\mathrm{HR} \approx 0.46$), and the design value $\dv = 1.248$ ($\mathrm{HR} \approx 0.29$). With $2{:}1$ randomization, $\se{2}^2 \approx 4.5/d$ for $d$ total events. Without borrowing, the power-calibrated design needs $129$ events ($\alpha = 0.048$). At $w = 0.5$, it needs $80$ events, with a type I error rate of $0.129$. The budgeted design (Figure~\ref{fig:case}B) has $w^{*} = 0.17$ and $d = 107$ events at $\alpha = 0.075$, a $17\%$ saving.
+
+The later Chinese trial of Zheng et al.\ \cite{Zheng2021} ($151$ patients, $2{:}1$) targeted $104$ events for a superiority objective (over $90\%$ power at $\mathrm{HR} = 0.5$). The two numbers of events are of the same order only because the foreign effect is very large. That trial stopped at a planned interim analysis, with about $76$ events implied by its CI. It observed $\mathrm{HR} = 0.16$ ($95\%$ CI $0.10$--$0.26$). Retrospectively, $\Pr(\delta_2 > \dstar \mid \dhat) > 0.999$ with or without borrowing. At $76$ events, the budget rule, then with $w = 0.15$, would still have power $0.69$ at $\dv$ and $0.96$ at $\delta_1$.
+
+In both cases, the budget binds and the admissible weight is small ($w^{*} = 0.10$ and $0.17$). The budgeted sample sizes, $151$ and $107$, are the level-$0.075$ frequentist sample sizes at the assumed local effect ($150.1$ and $106.8$; Remark~2). The informative components are worth $35$ patients per arm and $26$ events (Supplementary Table~S8), about a quarter of each local design. The required information grows as $1/\delta_1^2$, so a prospective consistency design is feasible at the scale of a local study only when the foreign effect is large. For sorafenib in hepatocellular carcinoma (overall-survival $\mathrm{HR} = 0.69$; Supplementary Section~S5), the same design needs $1{,}890$ events, about ten times those of the local trial. Olmesartan behaves like sitagliptin (Supplementary Section~S4).
+
+\section{Discussion}\label{sec:disc}
+
+The procedure makes the cost of borrowing explicit. At $w = 0$, it reproduces the frequentist benchmark, and its sample size reductions reflect the relaxed type I error rate, not added power (Remark~1). A sponsor who can negotiate $\alpha_{\max}$ directly gains nothing in frequentist terms. The method documents the borrowing behind that budget through $w$ and $\tau$, with the ESS values that the FDA draft guidance recommends as the measure of borrowing \cite{FDABayes2026}. The guidance endorses neither the budget rule nor these values. The method also gives a posterior that retains most of the precision gain of borrowing when the regions agree and bounds its bias when they do not (Table~\ref{tab:addedvalue}).
+
+Several limitations apply. The normal approximation fails with fewer than about ten expected events in a cell (Supplementary Table~S6). There, the sample size should be determined by simulation. The exact survival model of Supplementary Section~S2 covers small event counts. However, its error control is conditional on a foreign baseline hazard that must be known far more precisely than the local HR. All operating characteristics are conditional on the foreign estimate (Supplementary Section~S3.5). Both $\tau$ and $w$ are design choices rather than estimates, hence the sensitivity analyses of Supplementary Tables~S4 and~S7. With several foreign trials, $\tau$ should be estimated within a MAP prior \cite{Neuenschwander2010}. Extensions include a prior on $w$, multi-regional and adaptive designs, and pediatric extrapolation.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}

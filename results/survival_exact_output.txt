@@ -1,0 +1,39 @@
+informative  Ga(a_g=45.360, b_g=65.016)  [centre 0.69, log-var 0.02229]
+weakly-inf.  Ga(a_f=0.3351, b_f=0.0444)  [centre 1, log-var 10.0]
+margin lambda* = 0.8307, design value = 0.7432
+w=0.0: exact D =  210   normal-approx (1/D scale) D =  219
+w=0.5: exact D =  110   normal-approx (1/D scale) D =  119
+w=1.0: exact D =  100   normal-approx (1/D scale) D =  108
+
+exact power-calibrated designs (80% power at the design value):
+w=0.0: exact D_pow =  499   realized alpha at margin = 0.049
+w=0.5: exact D_pow =  382   realized alpha at margin = 0.090
+w=1.0: exact D_pow =  372   realized alpha at margin = 0.095
+small-event check (margin lambda*=0.9114) w=0.0: exact D = 61, normal-approx D = 66
+small-event check (margin lambda*=0.9114) w=0.5: exact D = 8, normal-approx D = 10
+
+conditional designs under three working models (gamma+exact | log-normal+exact | normal approximation):
+  pi=0.50 (lambda*=0.831) w=0.0: gamma+exact D= 210   log-normal+exact D= 206   normal-approx D= 219
+  pi=0.50 (lambda*=0.831) w=0.5: gamma+exact D= 110   log-normal+exact D= 109   normal-approx D= 119
+  pi=0.50 (lambda*=0.831) w=1.0: gamma+exact D= 100   log-normal+exact D=  99   normal-approx D= 108
+  pi=0.25 (lambda*=0.911) w=0.0: gamma+exact D=  61   log-normal+exact D=  58   normal-approx D=  66
+  pi=0.25 (lambda*=0.911) w=0.5: gamma+exact D=   8   log-normal+exact D=   8   normal-approx D=  10
+  pi=0.25 (lambda*=0.911) w=1.0: gamma+exact D=   1   log-normal+exact D=   1   normal-approx D=   1
+
+baseline sensitivity of the fixed exact power-calibrated designs (foreign control events d_C = 178: 95% limits c = 0.863, 1.158):
+  w    D    c=0.863  c=0.800  c=0.900  c=1.000  c=1.100  c=1.200  c=1.158
+  0.0  499 alpha:   0.948    0.999    0.762    0.049    0.000    0.000    0.000
+           power:   1.000    1.000    0.999    0.800    0.098    0.000    0.007
+  0.5  382 alpha:   0.936    0.998    0.767    0.090    0.001    0.000    0.000
+           power:   1.000    1.000    0.998    0.801    0.154    0.003    0.020
+  1.0  372 alpha:   0.935    0.998    0.767    0.095    0.001    0.000    0.000
+           power:   1.000    1.000    0.998    0.801    0.160    0.003    0.022
+
+correlation between the foreign log HR and the foreign control log-rate (two-sample exponential, d_T=143, d_C=178): -0.67
+
+conditional designs with the foreign-baseline variance 1/d_C propagated (normal working scale, pi = 0.5):
+  d_C:             178       500      1000      5000     fixed
+  w=0.0:      unattain.       389       281       229       219
+  w=0.5:           354       156       135       122       119
+  w=1.0:           274       138       121       111       108
+  (at w = 0 the margin requires a log-scale variance below 0.00458, i.e. d_C > 218 foreign control events)

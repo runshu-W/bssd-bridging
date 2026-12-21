@@ -1,3 +1,28 @@
+# Python
 __pycache__/
 *.pyc
 .pytest_cache/
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# files set aside locally, not part of the repository
+_to_delete/
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.spl
+*.synctex.gz
+
+# R build files
+*.Rcheck/
+.Rhistory
+.Rproj.user/

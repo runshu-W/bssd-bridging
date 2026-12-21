@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Unpublished",
+  title = "Bayesian Sample Size Determination for Bridging Studies Using Robust Mixture Priors",
+  author = c(person("Runshu", "Wang"), person("Ben", "Li"), person("Hao", "Wu")),
+  year = "2026",
+  note = "Manuscript",
+  textVersion = "Wang R, Li B, Wu H (2026). Bayesian Sample Size Determination for Bridging Studies Using Robust Mixture Priors. Manuscript."
+)

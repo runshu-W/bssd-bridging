@@ -1,7 +1,14 @@
-"""Regenerate Supplementary Figure S2 (success probability vs sample size, three
-endpoints, analytic -> smooth), Supplementary Figure S3 (conditional case-study
-curves), and main-text Figure 3 (power-calibrated case studies with alpha-budget
-points). Okabe-Ito CVD-safe palette."""
+"""Supplementary Figure S1: probability of success at the assumed local effect
+against the local sample size, for the three endpoint types (settings of
+Supplementary Table S1). All curves are analytic, so they are smooth.
+
+Writes figures/simulation.png. Okabe-Ito color-blind-safe palette.
+
+The case-study figures that an earlier version of this script also drew
+(Casestudy.png, Casestudy_conditional.png) now come from run_case_figures.py.
+
+Run from the repository root:  python run_figures.py
+"""
 import numpy as np
 from scipy.stats import norm
 import matplotlib
@@ -9,7 +16,7 @@ import os
 os.makedirs("figures", exist_ok=True)
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from bssd_bridging import MixPrior, find_n, rejection_boundary, ppos, freq_conditional_power
+from bssd_bridging import MixPrior, rejection_boundary, freq_conditional_power
 
 BLUE = "#0072B2"   # Bayesian
 VERM = "#D55E00"   # Frequentist
@@ -26,7 +33,7 @@ ETA = 0.95
 ALPHA = 0.05
 W = 0.5
 
-# ---------------- Figure 1: PPoS across endpoints ----------------
+# ---------------- success probability across endpoint types ----------------
 def panel_config():
     cfgs = []
     # A. Continuous: sigma=1, delta1=0.5 (n1=500/arm), local truth 0.35
@@ -86,118 +93,15 @@ axes[0].legend(frameon=False, loc="lower right", fontsize=7.5)
 fig.tight_layout()
 fig.savefig("figures/simulation.png", bbox_inches="tight")
 plt.close(fig)
-print("Supplementary Figure S2 (simulation.png) written")
+print("Supplementary Figure S1 written: figures/simulation.png")
 
-# ---------------- Figure 2: case studies, n vs w ----------------
-cases = []
-# Case 1: Olmesartan. Placebo-adjusted 24-h SBP reduction (Neutel 2002).
-sigma = 15.0; d1 = 16.5; n1 = 48
-se1sq = 2 * sigma**2 / n1; tau = 0.25 * d1
-cases.append(dict(
-    name="Olmesartan (SBP, mmHg)", d1=d1, se1sq=se1sq, vg=se1sq + tau**2,
-    mf=0.0, vf=10 * sigma**2, dstar=0.5 * d1, dv=0.8 * d1,
-    # no verifiable public per-arm figure exists for the Japanese olmesartan
-    # programme (the previously cited source was misattributed), so no
-    # external reference line is drawn for this panel
-    s2=lambda n, s=sigma: 2 * s**2 / n))
-# Case 2: Sitagliptin. HbA1c reduction vs placebo (%).
-sigma = 0.90; d1 = 0.79; n1 = 229
-se1sq = 2 * sigma**2 / n1; tau = 0.25 * d1
-cases.append(dict(
-    name="Sitagliptin (HbA1c, %)", d1=d1, se1sq=se1sq, vg=se1sq + tau**2,
-    mf=0.0, vf=10 * sigma**2, dstar=0.5 * d1, dv=0.8 * d1,
-    s2=lambda n, s=sigma: 2 * s**2 / n, actual=76))
-
-wgrid = np.round(np.arange(0.0, 0.951, 0.05), 3)
-
-# ---------------- Panel C: sorafenib survival case (added in round 4) ----------------
-th1 = -np.log(0.69)
-se1 = (np.log(0.87) - np.log(0.55)) / (2 * 1.96)
-tau_s = 0.25 * th1
-cfg_s = dict(name="Sorafenib (OS, $-\\log$ HR)", d1=th1, vg=se1**2 + tau_s**2,
-             mf=0.0, vf=10.0, dstar=0.5 * th1, dv=0.8 * th1,
-             # 2:1 randomisation as in the Asia-Pacific trial: 1/dT+1/dC = 4.5/d
-             s2=lambda d: 4.5 / d, implied_events=180)
-fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.3))
-allcases = cases + [cfg_s]
-for ax, cfg, letter in zip(axes, allcases, "ABC"):
-    ns = []
-    for w in wgrid:
-        pr = MixPrior(w, cfg["mf"], cfg["vf"], cfg["d1"], cfg["vg"])
-        ns.append(find_n(cfg["dv"], cfg["s2"], pr, cfg["dstar"], ETA,
-                         n_max=200000))
-    ax.plot(wgrid, ns, color=BLUE, lw=2, marker="o", ms=3.5)
-    if "implied_events" in cfg:  # sorafenib: events implied under 2:1 allocation
-        ax.axhline(cfg["implied_events"], color=GRAY, lw=1.2, ls="--")
-        ax.text(0.02, cfg["implied_events"], "events implied by the actual trial",
-                va="bottom", ha="left", fontsize=7.5, color=GRAY)
-        ax.set_ylabel("Required events $d$")
-    else:
-        if "actual" in cfg:  # sitagliptin only; olmesartan has no verifiable figure
-            ax.axhline(cfg["actual"], color=GRAY, lw=1.2, ls="--")
-            ax.text(0.02, cfg["actual"], f"actual bridging study ($n$={cfg['actual']}/arm)",
-                    va="bottom", ha="left", fontsize=7.5, color=GRAY)
-        ax.set_ylabel("Required $n$ per arm")
-    ax.set_title(f"{letter}. {cfg['name']}", loc="left")
-    ax.set_xlabel("Prior weight $w$")
-    print(f"{cfg['name']}: n(0)={ns[0]}, n(0.5)={ns[list(wgrid).index(0.5)]}")
-fig.tight_layout()
-fig.savefig("figures/Casestudy_conditional.png", bbox_inches="tight")
-print("Supplementary Figure S3 (Casestudy_conditional.png) written")
-
-
-# ============ main power-calibrated case-study figure (alpha-budget designs) ============
-# every plotted and reported point uses the EXACT search find_n_power from the
-# reference module; the budget point uses the single production joint_budget
-# implementation from the core module (shared with run_table1 and the tests)
-from bssd_bridging import find_n_power, joint_budget
-
-def budget_point(amax, da, s2f, mk, ds, eta=0.95, grid=101):
-    ws, nb, trans = joint_budget(amax, da, 0.8, s2f, mk, ds, eta,
-                                 n_max=500000, grid=grid)
-    if trans > 1:
-        print(f"  [budget_point] WARNING: {trans} feasibility transitions")
-    return ws, nb
-
-panels = []
-for cfg in cases:  # olmesartan, sitagliptin (power-calibrated at 80% power at dv)
-    mkc = (lambda c: (lambda w: MixPrior(w, c["mf"], c["vf"], c["d1"], c["vg"])))(cfg)
-    # olmesartan: no verifiable public per-arm figure for the Japanese programme
-    # (the previously cited source was found to be misattributed), so no
-    # external reference line is drawn for panel A.
-    act = cfg.get("actual")
-    panels.append(dict(name=cfg["name"], mk=mkc, s2=cfg["s2"], ds=cfg["dstar"],
-                       da=cfg["dv"], actual=act,
-                       ylab="Required $n$ per arm",
-                       aline=(f"actual bridging study ($n$={act}/arm)"
-                              if act is not None else None)))
-mks_ = lambda w: MixPrior(w, cfg_s["mf"], cfg_s["vf"], cfg_s["d1"], cfg_s["vg"])
-panels.append(dict(name=cfg_s["name"], mk=mks_, s2=cfg_s["s2"], ds=cfg_s["dstar"],
-                   da=cfg_s["dv"], actual=cfg_s["implied_events"],
-                   ylab="Required events $d$",
-                   aline="events implied by the actual trial"))
-
-wgrid_pc = np.round(np.arange(0.0, 0.601, 0.05), 3)
-fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.4))
-for ax, P, letter in zip(axes, panels, "ABC"):
-    ns = [find_n_power(P["da"], 0.8, P["s2"], P["mk"](w), P["ds"], 0.95)
-          for w in wgrid_pc]
-    ax.plot(wgrid_pc, ns, color=BLUE, lw=2, marker="o", ms=3.5,
-            label="power-calibrated $n_{\\mathrm{pow}}(w)$")
-    ws, nb = budget_point(0.075, P["da"], P["s2"], P["mk"], P["ds"])
-    ax.plot([ws], [nb], marker="D", ms=8, color=VERM, zorder=5,
-            label="$\\alpha$-budget design ($\\alpha_{\\max}=0.075$)")
-    ax.annotate(f"$w^*={ws:.2f}$\n$n={nb}$", (ws, nb), textcoords="offset points",
-                xytext=(10, 8), fontsize=7.5, color=VERM)
-    if P["actual"] is not None:
-        ax.axhline(P["actual"], color=GRAY, lw=1.2, ls="--")
-        ax.text(0.02, P["actual"], P["aline"], va="bottom", ha="left",
-                fontsize=7.5, color=GRAY)
-    ax.set_title(f"{letter}. {P['name']}", loc="left")
-    ax.set_xlabel("Prior weight $w$")
-    ax.set_ylabel(P["ylab"])
-    print(f"{P['name']}: budget point w*={ws:.3f}, n={nb}")
-axes[0].legend(frameon=False, fontsize=7, loc="lower left")
-fig.tight_layout()
-fig.savefig("figures/Casestudy.png", bbox_inches="tight")
-print("main-text Figure 3 (Casestudy.png) written")
+# Supplementary Section S3.1 says that the two rules converge only far beyond the
+# plotted range (of order n = 1,500 in panel A). Print both curves there.
+cfg = panel_config()[0]
+pr = MixPrior(W, cfg["mf"], cfg["vf"], cfg["d1"], cfg["vg"])
+print("panel A beyond the plotted range (mixture rule, frequentist benchmark):")
+for n in (300, 1000, 1500, 2000):
+    s2 = cfg["s2"](n)
+    b = rejection_boundary(s2, pr, cfg["dstar"], ETA)
+    print(f"  n = {n:4d}: {1.0 - norm.cdf((b - cfg['truth']) / np.sqrt(s2)):.3f}, "
+          f"{freq_conditional_power(n, cfg['s2'], cfg['dstar'], ALPHA, cfg['truth']):.3f}")

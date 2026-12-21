@@ -1,0 +1,43 @@
+== inputs (main-text Table 5; Supplementary Tables S11 and S12) ==
+sitagliptin  delta_1 = 0.79  se_1^2 = 0.007074  tau = 0.1975  v_g = 0.04608  v_f = 8.1  margin = 0.395  design value = 0.632
+lenvatinib   delta_1 = 1.561  se_1^2 = 0.02381  tau = 0.3902  v_g = 0.176  v_f = 10  margin = 0.7803  design value = 1.249  [HR scale: margin 0.46, design value 0.29]
+olmesartan   delta_1 = 16.5  se_1^2 = 9.375  tau = 4.125  v_g = 26.39  v_f = 2250  margin = 8.25  design value = 13.2
+sorafenib    delta_1 = 0.3711  se_1^2 = 0.01369  tau = 0.09277  v_g = 0.02229  v_f = 10  margin = 0.1855  design value = 0.2969  [HR scale: margin 0.83, design value 0.74]
+== designs ==
+sitagliptin  v_g = 0.04608  margin = 0.395  design value = 0.632  ESS = 35.2
+             w = 0: 180 (alpha 0.049);  w = 0.5: 101 (alpha 0.152);  budgeted: w* = 0.102, sample size 151 (alpha 0.075; switches = 1); saving 16.1%; level-0.075 frequentist sample size 150.1
+             conditional criterion: 79 at w = 0, 18 at w = 0.5
+lenvatinib   v_g = 0.176  margin = 0.7803  design value = 1.249  ESS = 25.6
+             w = 0: 129 (alpha 0.048);  w = 0.5: 80 (alpha 0.129);  budgeted: w* = 0.169, sample size 107 (alpha 0.075; switches = 1); saving 17.1%; level-0.075 frequentist sample size 106.8
+             conditional criterion: 58 at w = 0, 19 at w = 0.5
+olmesartan   v_g = 26.39  margin = 8.25  design value = 13.2  ESS = 17.1
+             w = 0: 115 (alpha 0.049);  w = 0.5: 77 (alpha 0.114);  budgeted: w* = 0.158, sample size 96 (alpha 0.075; switches = 1); saving 16.5%; level-0.075 frequentist sample size 95.6
+             conditional criterion: 51 at w = 0, 20 at w = 0.5
+sorafenib    v_g = 0.02229  margin = 0.1855  design value = 0.2969  ESS = 201.9
+             w = 0: 2247 (alpha 0.050);  w = 0.5: 1731 (alpha 0.090);  budgeted: w* = 0.136, sample size 1890 (alpha 0.075; switches = 1); saving 15.9%; level-0.075 frequentist sample size 1889.7
+             conditional criterion: 985 at w = 0, 533 at w = 0.5
+== actual sizes ==
+sitagliptin: size first <= 76/arm at w = 0.89 (n = 76, alpha 0.218); w = 0.99: n = 70, alpha 0.237
+lenvatinib:  size first <= 104 events at w = 0.20 (alpha 0.080); at 104 events the cap allows w = 0.167: alpha 0.075, power 0.791 at delta_a, 0.990 at delta_1 (w = 0: 0.048, 0.721, 0.982)
+lenvatinib:  size first <= 76 events at w = 0.56 (alpha 0.140); at 76 events the cap allows w = 0.146: alpha 0.075, power 0.686 at delta_a, 0.961 at delta_1 (w = 0: 0.048, 0.601, 0.938)
+sorafenib:   w = 0.99: d = 1683, alpha 0.095; never reaches 180 events: True
+== retrospective posteriors ==
+sitagliptin observed: delta_hat = 1.05, SE = 0.110
+  w = 0.000: Pr(consistency) = 1.000000
+  w = 0.102: Pr(consistency) = 1.000000
+  w = 0.500: Pr(consistency) = 1.000000
+lenvatinib observed: delta_hat = 1.833, SE = 0.244 (events implied under 2:1: 75.7)
+  w = 0.000: Pr(consistency) = 0.999991, w_tilde = 0.000, posterior HR = 0.162 (0.100, 0.260)
+  w = 0.169: Pr(consistency) = 0.999995, w_tilde = 0.573, posterior HR = 0.167 (0.106, 0.260)
+  w = 0.500: Pr(consistency) = 0.999997, w_tilde = 0.868, posterior HR = 0.170 (0.111, 0.259)
+sorafenib observed: delta_hat = 0.386, SE = 0.158 (events implied under 2:1: 179.5)
+  w = 0.000: Pr(consistency) = 0.896
+  w = 0.136: Pr(consistency) = 0.942
+  w = 0.079: Pr(consistency) = 0.933
+  w = 0.500: Pr(consistency) = 0.958
+  at 180 events and w*: alpha 0.088, power at the observed effect 0.464
+== why the sorafenib design is large (Supplementary Section S5) ==
+no borrowing, 2:1 allocation: about 309 / delta_1^2 events (design value and margin are 0.3 delta_1 apart)
+  sorafenib  (HR 0.69): about 2245 events; a superiority test at delta_1 with the same error rates needs 11.1 times fewer, about 202
+  lenvatinib (HR 0.21): about 127 events; a superiority test at delta_1 with the same error rates needs 11.1 times fewer, about 11
+figures written: Casestudy.png, Casestudy_conditional.png, Casestudy_olmesartan.png, Casestudy_sorafenib.png

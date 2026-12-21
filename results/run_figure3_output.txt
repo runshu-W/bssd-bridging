@@ -1,0 +1,4 @@
+main-text Figure 2 written: figures/conflict.png
+dhat=0.0: wtilde=0.747
+dhat=0.25: wtilde=0.879
+dhat=0.5: wtilde=0.909

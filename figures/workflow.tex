@@ -1,0 +1,66 @@
+% Figure 1 of the main text: workflow of the procedure (TikZ source).
+% Compile with pdflatex; the manuscript includes the resulting workflow.pdf.
+\documentclass[10pt,border=2pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit}
+\newcommand{\dstar}{\delta^{*}}
+\newcommand{\dhat}{\hat{\delta}_{2}}
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=black!55, line width=0.5pt, rounded corners=2pt, align=center,
+              inner sep=3.5pt, minimum width=#1},
+  input/.style={box=3.9cm, text width=3.9cm, fill=blue!8},
+  proc/.style={box=#1, fill=gray!12},   proc/.default=3.5cm,
+  outp/.style={box=3.3cm, fill=green!12},
+  head/.style={font=\footnotesize\bfseries, text=black!75},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.6pt, draw=black!70},
+  lab/.style={font=\footnotesize, text=black!75, inner sep=2pt}]
+
+% ---- column 1: inputs
+\node[input] (foreign) at (0, 0)
+  {\textbf{Foreign trial}\\ estimate $\delta_1$\\ standard error $s_1$};
+\node[input, below=3.5mm of foreign] (design)
+  {\textbf{Design choices}\\ margin $\dstar = \pi\delta_1$, threshold $\eta$\\ heterogeneity $\tau$\\ assumed local effect $\delta_a$\\ target power $1-\beta$};
+\node[input, below=3.5mm of design] (budget)
+  {\textbf{Agreed in advance}\\ error budget $\alpha_{\max}$};
+\node[fit=(foreign)(design), inner sep=0pt] (gin) {};
+
+% ---- column 2: prior and decision rule (steps 1 and 2)
+\node[proc, right=6mm of foreign.north east, anchor=north west] (prior)
+  {\textbf{Robust mixture prior}\\[1pt] $(1-w)\,N(\delta_v, v_f)$\\ ${}+ w\,N(\delta_1,\, s_1^2+\tau^2)$};
+\node[proc, anchor=south] (rule) at (prior.south |- design.south)
+  {\textbf{Decision rule}\\ declare consistency if\\ $\Pr(\delta_2 > \dstar \mid \dhat) \ge \eta$};
+
+% ---- column 3: search (step 3)
+\node[proc=4.3cm, right=6mm of prior.north east, anchor=north west] (alg1)
+  {\textbf{Algorithm 1}\\ for a prior weight $w$: smallest\\ sample size with the target power,\\ $n_{\mathrm{pow}}(w)$, and its boundary $b(n)$};
+\node[proc=4.3cm, anchor=south] (alg2) at (alg1.south |- budget.south)
+  {\textbf{Algorithm 2}\\ largest $w$ whose type I error rate\\ $\alpha(w, n_{\mathrm{pow}}(w))$ stays within $\alpha_{\max}$};
+
+% ---- column 4: output
+\node[outp, right=6mm of alg1.north east, anchor=north west] (out)
+  {\textbf{Budgeted design}\\ prior weight $w^{*}$\\ sample size $n_{\mathrm{pow}}(w^{*})$};
+\node[outp, anchor=south] (rep) at (out.south |- alg2.south)
+  {\textbf{Reported with}\\ type I error rate, power,\\ PPoS, prior ESS};
+
+% ---- headers
+\node[head, above=1.5mm of foreign] {Inputs};
+\node[head, above=1.5mm of prior] {Steps 1--2: model};
+\node[head, above=1.5mm of alg1] {Step 3: weight and sample size};
+\node[head, above=1.5mm of out] {Output};
+
+% ---- arrows
+\draw[arr] (foreign.east) -- (foreign.east -| prior.west);
+\draw[arr] (design.east |- rule.west) -- (rule.west);
+\draw[arr] (prior) -- (rule);
+\draw[arr] (prior.east |- alg1.west) -- (alg1.west);
+\draw[arr] (rule.east) -- ++(3.2mm,0) |- ([yshift=-3mm]alg1.west);
+\draw[arr] ([xshift=-3mm]alg1.south) -- node[lab, left] {$n_{\mathrm{pow}}(w)$, $b(n)$} ([xshift=-3mm]alg2.north);
+\draw[arr] ([xshift=9mm]alg2.north) -- node[lab, right] {next $w$} ([xshift=9mm]alg1.south);
+\draw[arr] (budget.east) -- (budget.east -| alg2.west);
+\draw[arr] (alg2.east) -- ++(3.2mm,0) |- (out.west);
+\draw[arr] (out) -- (rep);
+\end{tikzpicture}
+\end{document}

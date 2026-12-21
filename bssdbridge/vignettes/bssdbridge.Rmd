@@ -1,0 +1,194 @@
+---
+title: "Designing a bridging study with bssdbridge"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Designing a bridging study with bssdbridge}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A bridging study tests whether a treatment effect shown in a completed foreign
+trial holds in a new region. This package finds its sample size when the
+analysis borrows from the foreign trial through a robust mixture prior. It
+implements the procedure of Wang, Li, and Wu, "Bayesian Sample Size
+Determination for Bridging Studies Using Robust Mixture Priors".
+
+The procedure has three steps.
+
+1. The local treatment effect receives a robust mixture prior. One component
+   carries the foreign estimate, discounted for between-region heterogeneity.
+   The other is weakly informative.
+2. The study declares consistency when the posterior probability that the
+   local effect exceeds the consistency margin reaches a threshold.
+3. The prior weight is the largest value that keeps the type I error rate
+   within a bound agreed in advance, the error budget. The sample size reaches
+   the target power.
+
+```{r}
+library(bssdbridge)
+```
+
+## One call
+
+The foreign trial reported an effect of 0.5 with 200 patients per arm and a
+standard deviation of 1. Consistency means that the local effect preserves
+more than half of the foreign effect, so the margin is 0.25. The error budget
+is 0.075.
+
+```{r}
+des <- bridge_design(
+  delta1 = 0.5, se1 = sqrt(2 / 200),   # foreign estimate and its standard error
+  s2_fun = s2_continuous(sigma = 1),   # continuous endpoint, 1:1 allocation
+  tau = 0.25,                          # between-region heterogeneity
+  frac = 0.5, eta = 0.95,              # margin = 0.5 * delta1, threshold
+  delta_a = 0.5, power = 0.8,          # assumed local effect and target power
+  alpha_max = 0.075)                   # error budget
+des
+```
+
+The budgeted design has a prior weight of 0.39 and 167 patients per arm. Two
+lines of the output state its cost. Without borrowing, the study needs 199 per
+arm at a type I error rate of 0.05. A conventional test at level 0.075 needs
+166.5, that is, 167 per arm. The reduction therefore reflects the relaxed type
+I error rate, not added power. What borrowing adds is precision at the
+estimation stage, as shown below.
+
+## Step by step
+
+### Prior
+
+`bridge_prior()` builds the mixture prior. The informative component has
+variance `se1^2 + tau^2`. The prior weight `w` can be read as the prior
+probability that the foreign evidence applies locally.
+
+```{r}
+prior <- bridge_prior(w = 0.5, delta1 = 0.5, se1 = sqrt(2 / 200), tau = 0.25, v_f = 10)
+prior
+prior_ess(prior$v_g, s2_continuous(1))   # worth 27.6 local patients per arm
+```
+
+### Posterior and decision rule
+
+The updated weight is the posterior probability of the informative component.
+It falls when the local estimate conflicts with the foreign effect.
+
+```{r}
+s2 <- s2_continuous(1)
+updated_weight(c(0.5, 0, -0.2, -0.5), s2(63), prior)
+posterior_prob(c(0.5, 0), s2(63), prior, delta_star = 0.25)
+```
+
+The rule declares consistency exactly when the local estimate exceeds the
+rejection boundary. Its operating characteristics are therefore analytic.
+
+```{r}
+rejection_boundary(s2(165), prior, delta_star = 0.25, eta = 0.95)
+design_oc(165, s2, prior, delta_star = 0.25, eta = 0.95, delta_true = 0.5)
+```
+
+### Two sample size criteria
+
+The power-calibrated criterion asks how often the study declares consistency
+when the treatment works locally. It is the criterion for confirmatory
+studies. The conditional criterion asks only whether one anticipated result
+would be decisive. It suits exploratory planning and gives power near 50
+percent at the design value.
+
+```{r}
+ssd_power(delta_a = 0.5, power = 0.8, s2, prior, delta_star = 0.25, eta = 0.95)
+ssd_conditional(design_value = 0.5, s2, prior, delta_star = 0.25, eta = 0.95)
+```
+
+### Budgeted design
+
+`ssd_budget()` finds the largest weight whose power-calibrated design stays
+within the error budget. The weight of the prior passed to it is ignored.
+
+```{r}
+bud <- ssd_budget(alpha_max = 0.075, delta_a = 0.5, power = 0.8, s2, prior,
+                  delta_star = 0.25, eta = 0.95)
+bud
+```
+
+## What borrowing adds
+
+At the same sample size, compare the budgeted design with no borrowing and
+with full borrowing when the regions agree (true local effect 0.5) and when
+they conflict (true local effect 0).
+
+```{r}
+s2n <- s2(167)
+rows <- lapply(c(0, bud$w, 1), function(w) {
+  pr <- bridge_prior(w, 0.5, sqrt(2 / 200), 0.25, v_f = 10)
+  agree <- fixed_design_oc(s2n, s2n, pr, 0.25, 0.95, delta_true = 0.5, unit = s2, n = 167)
+  conflict <- fixed_design_oc(s2n, s2n, pr, 0.25, 0.95, delta_true = 0)
+  data.frame(w = round(w, 2), rmse_agree = agree$rmse, ess_beyond_n = agree$ess_beyond,
+             bias_conflict = conflict$bias, coverage_conflict = conflict$coverage)
+})
+round(do.call(rbind, rows), 3)
+```
+
+The budgeted design retains most of the precision gain of borrowing when the
+regions agree and bounds the bias when they do not.
+
+## Analysis stage
+
+`analyze_bridge()` applies the decision rule to the observed estimate.
+
+```{r}
+analyze_bridge(delta_hat = 0.42, se = sqrt(2 / 167), des)
+```
+
+## A time-to-event example
+
+For a hazard ratio, work with `-log(HR)`, so that larger values indicate
+benefit. The design quantity is the total number of events. The lenvatinib
+example of the paper uses the SELECT trial (hazard ratio 0.21, 99 percent
+confidence interval 0.14 to 0.31) and 2:1 allocation.
+
+```{r}
+d1 <- -log(0.21)
+se1 <- log(0.31 / 0.14) / (2 * qnorm(0.995))
+bridge_design(d1, se1, s2_tte(allocation = 2), delta_a = 0.8 * d1, alpha_max = 0.075)
+```
+
+The four retrospective examples of the paper are available through
+`case_design()`, for example `case_design("sitagliptin")`.
+
+## Checking a design by simulation
+
+The operating characteristics are exact under the normal working model.
+`simulate_oc()` checks a design against simulated individual-level trials in
+which the variance is estimated.
+
+```{r}
+set.seed(1)
+rbind(
+  simulate_oc("continuous", 167, des$prior, 0.25, 0.95, delta_true = 0.25, nsim = 20000),
+  simulate_oc("continuous", 167, des$prior, 0.25, 0.95, delta_true = 0.50, nsim = 20000)
+)[, c("delta_true", "analytic", "empirical", "lower", "upper")]
+```
+
+With fewer than about ten expected events in a cell, the working model
+overstates the type I error rate and power. Determine the sample size by
+simulation in that case.
+
+## Single-arm survival bridging
+
+The package also contains the exact gamma-mixture model for a single-arm
+survival bridging study (Supplementary Section S2 of the paper). Its error
+control is conditional on the foreign baseline, so check the sensitivity to
+the baseline before using it.
+
+```{r}
+lam1 <- 0.69
+s1 <- log(0.87 / 0.55) / (2 * 1.96)
+tau <- 0.25 * abs(log(lam1))
+gp <- gamma_mix_prior(w = 0.5, lam1, s1^2, tau^2)
+surv_ssd_conditional(design_lambda = lam1^0.8, gp, lambda_star = lam1^0.5, eta = 0.95)
+surv_baseline_sensitivity(382, gp, lam1^0.5, 0.95, lam1^0.8, scale_factors = c(0.9, 1, 1.1))
+```

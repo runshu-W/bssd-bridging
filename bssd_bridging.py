@@ -7,7 +7,10 @@ Model (common normal-approximation scale):
     prior:            pi(delta2) = (1-w) N(m_f, v_f) + w N(m_g, v_g)
                       m_f = weakly-informative centre (standard of care),
                       v_f large;  m_g = delta1 (foreign estimate),
-                      v_g = squared SE of foreign estimate.
+                      v_g = s1^2 + tau^2: squared SE of the foreign estimate
+                      plus the between-region drift variance, i.e. the
+                      predictive variance of the regional effect under
+                      delta2 | delta1 ~ N(delta1, tau^2) (paper, Sec. 2.2).
     posterior:        two-component normal mixture, weights updated by the
                       prior-predictive (marginal) density of delta2_hat.
 
@@ -136,9 +139,15 @@ def find_n_power(delta_a, power_target, s2_of_n, prior: MixPrior, delta_star,
 
 
 def rejection_boundary(s2, prior: MixPrior, delta_star, eta, tol=1e-10):
-    """Smallest delta_hat with posterior_prob >= eta (posterior prob is
-    monotone increasing in delta_hat for these priors; verified on a grid).
-    The initial bracket is scaled to the problem and expanded geometrically
+    """Smallest delta_hat with posterior_prob >= eta.
+
+    The posterior probability is strictly increasing in delta_hat for EVERY
+    prior (mixture or not): the known-variance normal likelihood has a
+    monotone likelihood ratio in delta_hat, so the posterior at a larger
+    delta_hat dominates the posterior at a smaller one in the likelihood-ratio
+    order and hence stochastically (Supplementary Section S1 of the paper).
+    The boundary is therefore well defined and found by bisection. The
+    initial bracket is scaled to the problem and expanded geometrically
     until it straddles eta, so the routine is not tied to any fixed range."""
     span = 50.0 * max(1.0, np.sqrt(s2), np.sqrt(prior.v_g), abs(prior.m_g),
                       abs(prior.m_f), abs(delta_star))
@@ -257,6 +266,133 @@ def freq_conditional_power(n, s2_of_n, delta_star, alpha, delta_truth):
 
 
 def check_monotone(prior, s2, delta_star):
+    """Numerical confirmation of the monotone-likelihood-ratio argument
+    (kept as a regression check; the property itself is proved, not assumed)."""
     g = np.linspace(-10, 10, 20001)
     p = posterior_prob(g, s2, prior, delta_star)
     return np.all(np.diff(p) > -1e-9)
+
+
+# ---------------------------------------------------------------------------
+# Analysis-stage summaries and design-stage robustness (added for the
+# revision: posterior decomposition, effective sample size, and operating
+# characteristics of a FIXED design under a misspecified data-generating
+# process)
+# ---------------------------------------------------------------------------
+
+def posterior_summary(delta_hat, s2, prior: MixPrior, level=0.95, tol=1e-10):
+    """Mixture posterior of delta2 given a single estimate: returns a dict with
+    the updated weight, component means/variances, the mixture mean and
+    variance, and an equal-tailed credible interval of the given level
+    (found by bisection on the mixture CDF)."""
+    delta_hat = float(delta_hat)
+    if prior.w >= 1.0:
+        wt = 1.0
+    elif prior.w <= 0.0:
+        wt = 0.0
+    else:
+        sg = np.sqrt(prior.v_g + s2)
+        sf = np.sqrt(prior.v_f + s2)
+        la = np.log(prior.w) - 0.5 * ((delta_hat - prior.m_g) / sg) ** 2 \
+            - np.log(sg)
+        lb = np.log1p(-prior.w) - 0.5 * ((delta_hat - prior.m_f) / sf) ** 2 \
+            - np.log(sf)
+        m = max(la, lb)
+        ea, eb = np.exp(la - m), np.exp(lb - m)
+        wt = float(ea / (ea + eb))
+    Vf = 1.0 / (1.0 / s2 + 1.0 / prior.v_f)
+    Vg = 1.0 / (1.0 / s2 + 1.0 / prior.v_g)
+    mf = Vf * (delta_hat / s2 + prior.m_f / prior.v_f)
+    mg = Vg * (delta_hat / s2 + prior.m_g / prior.v_g)
+    mean = (1 - wt) * mf + wt * mg
+    var = (1 - wt) * (Vf + mf ** 2) + wt * (Vg + mg ** 2) - mean ** 2
+
+    def cdf(x):
+        return (1 - wt) * _Phi((x - mf) / np.sqrt(Vf)) \
+            + wt * _Phi((x - mg) / np.sqrt(Vg))
+
+    def quantile(p):
+        lo = min(mf, mg) - 10 * np.sqrt(max(Vf, Vg))
+        hi = max(mf, mg) + 10 * np.sqrt(max(Vf, Vg))
+        while hi - lo > tol:
+            mid = 0.5 * (lo + hi)
+            if cdf(mid) < p:
+                lo = mid
+            else:
+                hi = mid
+        return hi
+
+    return dict(w_tilde=wt, m_f=mf, V_f=Vf, m_g=mg, V_g=Vg, mean=mean,
+                var=var, lower=quantile((1 - level) / 2),
+                upper=quantile((1 + level) / 2))
+
+
+def prior_ess(v, unit):
+    """Effective sample size of a normal prior with variance v, in the units
+    of the local design: `unit` is the sampling variance contributed by one
+    design unit (2 sigma^2 for one patient per arm in the continuous case,
+    4 or 4.5 for one event in the two-arm survival case), so ESS = unit / v.
+    This is the variance-ratio ESS recommended for reporting alongside the
+    design (FDA draft guidance, Section V.E)."""
+    return unit / v
+
+
+def posterior_ess_beyond_data(delta_hat, s2, prior: MixPrior, unit, n):
+    """Information carried by the mixture POSTERIOR beyond the local data,
+    expressed in design units: unit / Var(delta2 | delta_hat) - n. Equals the
+    informative-component ESS under full agreement and can be negative under
+    prior-data conflict, when the bimodal mixture posterior is wider than
+    the likelihood alone -- which is why the updated weight w_tilde is not a
+    measure of how much information was borrowed."""
+    return unit / posterior_summary(delta_hat, s2, prior)["var"] - n
+
+
+def fixed_design_oc(n, s2_design, s2_true, prior: MixPrior, delta_star, eta,
+                    delta_true, level=0.95, nq=120):
+    """Operating characteristics of a FIXED design under a possibly
+    misspecified data-generating process.
+
+    The rejection boundary b(n) is computed under the design sampling
+    variance s2_design (the value written into the protocol); the local
+    estimate is then generated from N(delta_true, s2_true). Returns the
+    rejection probability, and the bias, root-mean-squared error and
+    credible-interval coverage of the posterior mean / interval as
+    estimators of delta_true. Bias and RMSE use Gauss--Hermite quadrature;
+    coverage is exact, using the fact that the posterior quantiles are
+    increasing in delta_hat (monotone likelihood ratio), so the interval
+    covers delta_true exactly when delta_hat lies in an interval whose
+    end-points are found by bisection."""
+    b = rejection_boundary(s2_design, prior, delta_star, eta)
+    s_true = np.sqrt(s2_true)
+    rej = 1.0 - _Phi((b - delta_true) / s_true)
+    x, wts = np.polynomial.hermite_e.hermegauss(nq)
+    wts = wts / np.sqrt(2.0 * np.pi)
+    dh = delta_true + s_true * x
+    err = np.array([posterior_summary(d, s2_design, prior)["mean"] - delta_true
+                    for d in dh])
+    bias = float(np.sum(wts * err))
+    rmse = float(np.sqrt(np.sum(wts * err ** 2)))
+
+    # coverage: posterior CDF at delta_true, as a function of delta_hat, is
+    # decreasing; the interval covers delta_true iff that CDF lies in
+    # [(1-level)/2, (1+level)/2]
+    def cdf_at_truth(d):
+        ps = posterior_summary(d, s2_design, prior)
+        return (1 - ps["w_tilde"]) * _Phi((delta_true - ps["m_f"]) / np.sqrt(ps["V_f"])) \
+            + ps["w_tilde"] * _Phi((delta_true - ps["m_g"]) / np.sqrt(ps["V_g"]))
+
+    def solve(target):
+        lo, hi = delta_true - 50 * s_true - 50, delta_true + 50 * s_true + 50
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if cdf_at_truth(mid) > target:
+                lo = mid
+            else:
+                hi = mid
+        return hi
+
+    d_hi = solve((1 - level) / 2)   # largest delta_hat still covering
+    d_lo = solve((1 + level) / 2)   # smallest delta_hat covering
+    cov = float(_Phi((d_hi - delta_true) / s_true) - _Phi((d_lo - delta_true) / s_true))
+    return dict(boundary=b, reject=float(rej), bias=bias, rmse=rmse,
+                coverage=cov)

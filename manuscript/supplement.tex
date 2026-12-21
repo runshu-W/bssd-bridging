@@ -1,0 +1,1085 @@
+% Supplementary Material for:
+% "Bayesian Sample Size Determination for Bridging Studies Using Robust Mixture Priors"
+\documentclass[11pt]{article}
+\usepackage[a4paper, margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs, multirow}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\graphicspath{{../figures/}}
+
+\newcommand{\dstar}{\delta^{*}}
+\newcommand{\dv}{\tilde{\delta}_{2}}
+\newcommand{\dhat}{\hat{\delta}_{2}}
+\newcommand{\se}[1]{s_{#1}}
+
+\title{Supplementary Material for\\ ``Bayesian Sample Size Determination for Bridging Studies Using Robust Mixture Priors''\\[4pt] \normalsize (submitted to \emph{Contemporary Clinical Trials})}
+\author{Runshu Wang, Ben Li, Hao Wu}
+\date{}
+
+\begin{document}
+\maketitle
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\section{Derivation of the mixture posterior}\label{supp:derivation}
+
+This section derives the mixture posterior of the main text and the properties used there. Under the sampling model $\dhat \mid \delta_2 \sim N(\delta_2, \se{2}^2)$ and the mixture prior
+$\pi(\delta_2) = (1-w) N(\delta_v, v_f) + w N(\delta_1, v_g)$, write $\phi(x; m, v)$ for the normal
+density. For each component, the joint density factorizes as
+\begin{equation}
+\phi(\dhat; \delta_2, \se{2}^2)\,\phi(\delta_2; c, v)
+= \phi(\dhat; c, v + \se{2}^2)\,\phi\!\left(\delta_2;\, m(c, v),\, V(v)\right),
+\end{equation}
+with
+\begin{equation}
+V(v) = \left(\frac{1}{\se{2}^2} + \frac{1}{v}\right)^{-1}, \qquad
+m(c, v) = V(v)\left(\frac{\dhat}{\se{2}^2} + \frac{c}{v}\right),
+\end{equation}
+which is the standard conjugate identity for a normal prior and a normal likelihood. Applying it to each component and
+normalizing gives the posterior
+\begin{equation}
+\pi(\delta_2 \mid \dhat) = (1 - \tilde{w})\, N\!\left(m(\delta_v, v_f), V(v_f)\right)
++ \tilde{w}\, N\!\left(m(\delta_1, v_g), V(v_g)\right),
+\end{equation}
+with updated weight
+\begin{equation}
+\tilde{w} = \frac{w\,\phi(\dhat; \delta_1, v_g + \se{2}^2)}
+{w\,\phi(\dhat; \delta_1, v_g + \se{2}^2) + (1-w)\,\phi(\dhat; \delta_v, v_f + \se{2}^2)} .
+\end{equation}
+The prior-predictive densities $\phi(\dhat; c, v + \se{2}^2)$ are the marginal likelihoods of the
+observed estimate under each component. The main text denotes them $\ell_g(\dhat)$ and $\ell_f(\dhat)$. They are distinct from the component posterior means $m(c, v)$ above.
+The posterior probability of consistency, main-text Eq.~9, follows by integrating
+each normal component beyond $\dstar$.
+
+The rejection boundary $b(n) = \min\{\dhat : \Pr(\delta_2 > \dstar \mid \dhat) \ge \eta\}$ is
+well defined, because $\Pr(\delta_2 > \dstar \mid \dhat)$ is strictly increasing in $\dhat$ for
+every prior on $\delta_2$, whether or not it is a mixture. The known-variance normal likelihood has a
+monotone likelihood ratio. For $\dhat' > \dhat$, the ratio
+\[
+\frac{\phi(\dhat'; \delta_2, \se{2}^2)}{\phi(\dhat; \delta_2, \se{2}^2)}
+= \exp\!\left\{\frac{(\dhat' - \dhat)\,\delta_2}{\se{2}^2} - \frac{\dhat'^{\,2} - \dhat^{2}}{2\se{2}^2}\right\}
+\]
+is strictly increasing in $\delta_2$. The ratio of posterior densities
+$\pi(\delta_2 \mid \dhat')/\pi(\delta_2 \mid \dhat)$ is therefore strictly increasing in $\delta_2$,
+whatever the prior. A likelihood-ratio ordering of two distributions implies their usual
+stochastic ordering \citep[Theorem~1.C.1]{sup-shaked}. Hence
+$\Pr(\delta_2 > \dstar \mid \dhat') > \Pr(\delta_2 > \dstar \mid \dhat)$.
+
+The same argument applies to the exponential likelihood $\lambda^{D} e^{-\lambda U}$ of Section~\ref{supp:survival}.
+For fixed $D$, this likelihood has a monotone likelihood ratio in the exposure $U$. The direction is
+reversed, because smaller $\lambda$ is benefit. It follows that $\Pr(\lambda < \lambda^{*} \mid D, U)$
+is increasing in $U$, the property used there. The released code keeps a numerical check of
+the property on a fine grid as a regression test (\texttt{run\_table1.py}; \texttt{tests/}).
+The check includes randomly generated priors.
+
+No part of the sample size search assumes monotonicity
+in $n$. For either sample size criterion, the released implementation uses
+bisection only to obtain an upper bound. It then scans every candidate below that bound, so the returned
+sample size is the exact minimum by construction. If the criterion fails even at the upper
+end of the search range, the implementation scans the entire range
+before it declares the design infeasible. This returns a correct answer even when the criterion
+is not eventually satisfied in $n$. The criterion is in fact non-monotone in $n$
+in extreme configurations. A small dip occurs near $n \approx 2$ under full borrowing. Under
+full borrowing from a very precise foreign trial, the criterion can hold for small $n$ yet
+fail for large $n$. Local data centered at the design value accumulate and eventually
+overwhelm a favorable prior. This is why the implementation uses the exact scan and not bisection alone.
+
+The weight of the budgeted design, $w^{*} = \sup\{w : \alpha(w, n_{\mathrm{pow}}(w)) \le
+\alpha_{\max}\}$, is also solved without a monotonicity assumption. Because $n_{\mathrm{pow}}(w)$ is
+an integer step function, the composite map $w \mapsto \alpha(w, n_{\mathrm{pow}}(w))$ need
+not be monotone. The released implementation (main-text Algorithm~2) uses a dense grid scan over $w \in [0, 1]$.
+It then refines by bisection inside the grid interval adjacent to the largest feasible point. This
+is a grid approximation and not a closed-form supremum. In principle, it could miss a disconnected feasible interval narrower than
+the grid spacing. The scripts therefore verify that the
+solution is stable across grids of $101$, $201$, and $401$ points. All three give $w^{*} = 0.3896$ and $n = 167$
+in the main scenario. The scripts also report a diagnostic if they detect more than one transition between feasible and infeasible
+along the grid. Every scenario analyzed in the paper shows a single transition.
+
+Given $b(n)$, the
+frequentist operating characteristics used in the main text are
+\begin{equation}
+\alpha(w, n) = 1 - \Phi\!\left(\frac{b(n) - \dstar}{\se{2}(n)}\right), \qquad
+\mathrm{power}(\delta_2) = 1 - \Phi\!\left(\frac{b(n) - \delta_2}{\se{2}(n)}\right),
+\end{equation}
+and the predictive probability of success (PPoS) is the one-dimensional integral
+\begin{equation}
+\mathrm{PPoS}(n) = \int \left\{1 - \Phi\!\left(\frac{b(n) - \delta_2}{\se{2}(n)}\right)\right\}
+\phi\!\left(\delta_2;\, \delta_1,\, \se{1}^2 + \tau^2\right)\, d\delta_2 ,
+\end{equation}
+evaluated numerically on an equally spaced grid of $4{,}001$ standardized values over
+$\pm 6$ design-prior standard deviations, with normal-density weights. The integrand is smooth
+and bounded, so this simple rule is accurate far beyond the two decimals reported.
+
+The design
+prior carries the same between-region
+heterogeneity $\tau^2$ as the informative component of the analysis prior, because the local
+trial estimates the local effect. A design prior that omits $\tau$ overstates PPoS
+considerably. In the main-text scenario at $\dv = 0.35$, $\eta = 0.95$, $w = 0.5$, it gives $0.89$ in place of $0.71$.
+
+We report results under alternative design priors as sensitivity analyses. The draft guidance of the US Food and Drug Administration (FDA) recommends examining operating characteristics under several
+plausible design priors, including pessimistic ones. At $\dv = 0.35$, $\eta = 0.95$, $w = 0.5$
+($n = 440$), PPoS is $0.71$ under the heterogeneity-aware prior and $0.89$ under the optimistic
+prior $N(\delta_1, \se{1}^2)$. It is $0.58$ under the unconditional choice that uses the full
+mixture analysis prior itself. That choice places design-stage probability $1 - w$ on the
+weakly informative component. At the power-calibrated $n = 165$ of main-text Table~2, the
+heterogeneity-aware and full-mixture values are $0.63$ and $0.54$.
+
+The full-mixture value is not a pessimistic case in
+the sense of the guidance. The weakly informative component $N(0, 10\sigma^2)$ places
+probability $0.75$ on $|\delta_2| > 2\delta_1$. Most of its contribution to the success
+probability therefore comes from implausibly large effects rather than from effects near the margin. A
+proper pessimistic design prior is centered below the foreign effect with the same
+heterogeneity-aware spread. The prior $N(0.8\,\delta_1, \se{1}^2 + \tau^2)$ gives PPoS $0.57$ at
+$n = 440$ and $0.49$ at $n = 165$. Centered at the margin itself, $N(\dstar, \se{1}^2 + \tau^2)$
+gives $0.36$ and $0.30$. These values come from \texttt{ppos} in \texttt{bssd\_bridging.py} with the design mean
+changed.
+
+The heterogeneity-aware prior remains our primary choice. It answers the design
+question conditional on transferability, the same judgment that the weight $w$ prices. The alternatives answer unconditional or deliberately pessimistic questions, and we report them as
+sensitivity analyses. No Monte Carlo simulation is involved, which is why the
+curves in Figure~\ref{fig:endpillu} below are smooth.
+
+\subsection{Design-stage notes referenced from the main text}\label{supp:notes}
+
+\emph{Parameterization of the heterogeneity $\tau$.} Main-text Section~2.2 takes the foreign
+effect as the reference and lets the local effect drift from it. The model is $\delta_2 \mid \theta_1 \sim
+N(\theta_1, \tau^2)$ with $\theta_1 \sim N(\delta_1, \se{1}^2)$, so the informative
+component has variance $v_g = \se{1}^2 + \tau^2$. The meta-analytic-predictive prior of
+Neuenschwander et al.\ (main-text reference [29]) is usually written with exchangeable regions.
+There, $\theta_j \mid \mu \sim N(\mu, \tau_{\mathrm{ex}}^2)$ for $j = 1, 2$, with a flat prior on the
+common mean $\mu$. Integrating $\mu$ out of the single foreign study gives $\mu \mid \delta_1
+\sim N(\delta_1, \se{1}^2 + \tau_{\mathrm{ex}}^2)$. The one-study predictive variance for the local effect is then
+$\se{1}^2 + 2\tau_{\mathrm{ex}}^2$. The two parameterizations coincide
+when $\tau = \sqrt{2}\,\tau_{\mathrm{ex}}$. The anchoring heuristic of main-text
+Section~2.2 takes a $\pm 50\%$ drift of the foreign effect as the approximate $95\%$ range of
+$\delta_2 - \theta_1$. It fixes $v_g$ under either parameterization, and only the name of the parameter changes. Suppose
+instead that the numerical value $\tau = 0.25$ of main-text Section~3.1 were kept and reinterpreted
+as $\tau_{\mathrm{ex}}$. The informative variance would then be $0.135$. The power-calibrated sample size at
+$w = 0.5$ would be $181$ per arm, with a type I error rate of $0.063$. The budgeted design would be
+$(w^{*} = 1, n = 178)$, the $\tau = 0.35$ row of Table~\ref{tab:tausens}.
+
+\emph{Relation to power and commensurate priors.} The informative component
+$N(\delta_1, \se{1}^2 + \tau^2)$ can be written in two other familiar forms. A power prior
+(main-text reference [13]) raises the foreign likelihood to a power $a_0 \in [0, 1]$. With a
+normal likelihood for the foreign estimate and a flat initial prior, it equals
+$N(\delta_1, \se{1}^2/a_0)$, which is the informative component when
+$a_0 = \se{1}^2/(\se{1}^2 + \tau^2)$. A commensurate prior (main-text reference [14]) centers
+the local effect at the foreign effect with a commensurability precision. With that precision
+fixed at $1/\tau^2$, it is the drift model of main-text Section~2.2. In both forms the amount
+of borrowing is fixed in advance. The mixture adds the weakly informative component, which
+lets the local data lower the weight of the foreign evidence through main-text Eq.~8.
+
+\emph{The illustrative budgets.} The values $\alpha_{\max} = 0.075$ and $0.10$ used in the main
+text are the authors' illustrations, not regulatory thresholds. Relative to the one-sided $0.05$
+level customary for a consistency test, they are a $50\%$ and a $100\%$ relative inflation.
+A bounded relaxation is negotiable at all because a bridging study supplements a foreign
+program that has already met the conventional standard of evidence. The FDA draft guidance
+(main-text reference [28]) neither recommends such values nor endorses type I error inflation as a
+measure of borrowing. The main text therefore reports the prior and posterior effective sample
+sizes (ESS) of Table~\ref{tab:ess} alongside the budget, and it treats the budget only as a frequentist constraint.
+
+\emph{The case $w^{*} = 1$ and an upper limit on $w$.} When the heterogeneity discount alone keeps the
+inflation within the budget, the budget rule returns $w^{*} = 1$ (main-text Table~2 at
+$\alpha_{\max} = 0.10$; Table~\ref{tab:tausens} for $\tau \ge 0.35$). Under the power-calibrated
+criterion, that weight does not degenerate ($n_{\mathrm{pow}}(1) = 161$ in the main scenario). However,
+the analysis prior is then a single discounted normal, and the conflict protection of main-text
+Eq.~8 is absent. A sponsor who wants to retain it can limit the weight below one at no cost in
+sample size. With $w \le 0.9$, the main-text Table~2 design at $\alpha_{\max} = 0.10$ is still
+$n = 161$, with a type I error rate of $0.081$. The $\tau = 0.35$ and $0.50$ rows of Table~\ref{tab:tausens}
+are still $n = 178$ and $188$, with type I error rates $0.065$ and $0.057$. Main-text Algorithm~2 computes $w^{*}$ by a
+dense grid scan with local refinement, as described above.
+
+\section{Exact conjugate model for single-arm survival bridging}\label{supp:survival}
+
+This section gives an exact treatment of a single-arm survival bridging study. It
+avoids the normal approximation when the expected number of events is small. To keep the notation
+disjoint from the main text, we denote the transformed survival times by $u_{j}$ and the Weibull
+shape parameter by $\kappa$.
+
+Let $S_0(t)$ denote the survival function of the control group in the foreign region, modeled
+as Weibull with rate $\phi$ and shape $\kappa$. Suppose that the survival function of treated
+patients satisfies the proportional-hazards relation $S_{\mathrm{trt}}(t) = S_0(t)^{\lambda}$,
+so that $\lambda$ multiplies the control hazard. Smaller values of $\lambda$ therefore indicate
+benefit. The value $\lambda = 1$ means no improvement over the control reference, and the treatment effect of the foreign
+trial is a hazard ratio $\lambda_1 < 1$. The bridging margin retains a
+fraction $\pi \in (0, 1]$ of the foreign log-hazard reduction,
+$\lambda^{*} = \lambda_1^{\,\pi} \in (\lambda_1, 1)$. The hypotheses are
+$H_0: \lambda \ge \lambda^{*}$ vs.\ $H_1: \lambda < \lambda^{*}$, and the study declares consistency if and only if
+$\Pr(\lambda < \lambda^{*} \mid \text{data}) \ge \eta$. The local single-arm study enrolls
+treated patients only, with survival times $t_{j}$ and event indicators $d_{j}$,
+$j = 1, \dots, n$. The foreign control fit $S_0$ supplies the reference scale. With the transformation
+\begin{equation}
+u_{j} = -\log S_0(t_{j}),
+\end{equation}
+the $u_{j}$ are exponential with rate $\lambda$, and the likelihood is
+\begin{equation}
+L(\lambda) = \lambda^{D} e^{-\lambda U}, \qquad
+D = \sum_j d_{j}, \quad U = \sum_j u_{j},
+\end{equation}
+where $D$ is the number of events and $U$ the total transformed exposure.
+
+We place a mixture gamma prior on $\lambda$,
+\begin{equation}
+p(\lambda) = w\, \mathrm{Ga}(\lambda; a_{g}, b_{g}) + (1-w)\, \mathrm{Ga}(\lambda; a_{f}, b_{f}),
+\end{equation}
+where $w$ is the prior weight. Both components are fitted by matching moments on the log
+scale, the scale of the foreign summaries. For a $\mathrm{Ga}(a, b)$ variable,
+$\mathrm{E}[\log\lambda] = \psi(a) - \log b$ and $\mathrm{Var}[\log\lambda] = \psi'(a)$, where
+$\psi$ and $\psi'$ are the digamma and trigamma functions. Because $\psi'$ is positive and strictly
+decreasing, the map is invertible, and
+\begin{equation}
+a = \psi'^{-1}(v), \qquad b = e^{\psi(a)} / c
+\end{equation}
+gives the unique gamma distribution with log-scale center $c$ and log-scale variance $v$, where the center means $\mathrm{E}[\log\lambda]
+= \log c$. The \emph{informative} component uses
+$c = \lambda_1$, the foreign hazard-ratio estimate, and $v = s_1^2 + \tau^2$. This variance is the squared
+standard error of $\log\lambda_1$ plus the same heterogeneity discount as in the main text.
+The \emph{weakly informative} component uses $c = 1$, which means no improvement over the foreign control
+reference, and a large log-scale variance $v = v_f$. We use $v_f = 10$, matching the working
+scale of the main text. Both mappings are one line of code
+(\texttt{fit\_gamma\_log} in \texttt{survival\_exact.py}). The gamma prior is conjugate to the exponential likelihood, so the posterior is
+\begin{equation}
+p(\lambda \mid x) = \tilde{w}\, \mathrm{Ga}(\lambda; a_g + D, b_g + U)
++ (1 - \tilde{w})\, \mathrm{Ga}(\lambda; a_f + D, b_f + U),
+\end{equation}
+with updated weight
+\begin{equation}
+\tilde{w} = \frac{w\, \ell_g(x)}{w\, \ell_g(x) + (1-w)\, \ell_f(x)}, \qquad
+\ell_c(x) = \frac{b_c^{\,a_c}\,\Gamma(a_c + D)}{\Gamma(a_c)\,(b_c + U)^{\,a_c + D}}, \quad c \in \{g, f\},
+\end{equation}
+where $\ell_g$ and $\ell_f$ are the marginal likelihoods of the data under the informative and weakly
+informative components. The prior uses the prior weight $w$, and the updated
+weight $\tilde{w}$ appears only in the posterior.
+
+Both sample size criteria of the main text have exact counterparts, with the number of events $D$ as
+the design variable. The first is the \emph{conditional} criterion, the exact analogue of main-text Eq.~12.
+The investigator specifies the margin $\lambda^{*}$, the threshold $\eta$, and a design value
+$\tilde{\lambda} < \lambda^{*}$ of the relative hazard. The exposure is anticipated by the
+plug-in
+\begin{equation}
+U(D) = D / \tilde{\lambda},
+\end{equation}
+the exposure at which the maximum-likelihood estimate $D/U$ equals the design value. This is the exact
+analogue of setting $\dhat$ equal to the design value in the normal working model. The search
+returns the smallest $D$ such that
+\begin{equation}
+\Pr\left(\lambda < \lambda^{*} \mid D, U(D)\right) \ge \eta ,
+\end{equation}
+evaluated from the mixture gamma posterior (\texttt{find\_D} in \texttt{survival\_exact.py}).
+The search is the same exact-minimum search as the main-text algorithm and assumes no monotonicity in $D$.
+
+The second is the recommended \emph{power-calibrated} criterion, the exact analogue of main-text Eq.~11. It is
+available in closed form under complete follow-up, the design assumption that all $D$ enrolled patients are
+followed to the event. The total transformed exposure is then a sum of
+$D$ independent $\mathrm{Exp}(\lambda)$ variables, $U \mid \lambda \sim
+\mathrm{Ga}(D, \lambda)$. The posterior probability of consistency is increasing in $U$, so the decision rule reduces to a single exposure boundary $u^{*}(D)$ and
+\begin{equation}
+\mathrm{power}(D; \lambda_a) = \Pr\left(U > u^{*}(D) \mid \lambda_a\right), \qquad
+\alpha(D) = \Pr\left(U > u^{*}(D) \mid \lambda^{*}\right),
+\end{equation}
+both exact gamma tail probabilities. The function \texttt{find\_D\_power} returns the smallest $D$ with the
+target power at an assumed true hazard ratio $\lambda_a$. As in the main text, it is reported with the realized
+$\alpha$ at the margin. In the worked example below
+($\lambda_a = \tilde{\lambda}$, $80\%$ power), the exact power-calibrated designs are
+$D = 499 / 382 / 372$ events at $w = 0 / 0.5 / 1$, with realized $\alpha = 0.049 / 0.090 /
+0.095$. At $w = 0$, the exact count agrees with the one-sample normal formula to the integer
+($\se{}^2 = 1/D$, giving $D \approx 499$).
+
+The model rests on two assumptions, and the first has large consequences. The foreign control
+fit $S_0$ (equivalently $\phi, \kappa$) is treated as fixed. The transformation
+$u_j = -\log S_0(t_j)$ makes every conclusion about $\lambda$ conditional on that fit. Suppose that the true
+local control hazard is $c$ times the assumed baseline, because the regions differ or simply because the
+foreign fit has sampling error. The transformed exposures are then exponential with rate
+$c\lambda$, and the analysis sees $c\lambda$ in place of $\lambda$. A single-arm design
+with several hundred events pins $\lambda$ down to a few percent, so even a modest baseline error
+is decisive.
+
+Table~\ref{tab:baseline} quantifies this for the fixed power-calibrated designs of
+the worked example. With a baseline mis-scaled by $10\%$, the realized type I error rate at
+$w = 0.5$ moves from $0.090$ to $0.77$ ($c = 0.9$) or to $0.001$ ($c = 1.1$). At the
+$95\%$ limits of a baseline estimated from $d_C = 178$ control deaths, the error is $0.94$ or $0.00$. These limits are
+$c = \exp(\pm 1.96/\sqrt{d_C}) = 0.86, 1.16$, and the count is that of the SHARP placebo arm. The foreign
+baseline and the foreign hazard-ratio estimate also come from the same trial and
+are correlated, at about $-0.67$ for the SHARP event counts under a two-sample exponential model.
+They cannot be treated as independent inputs.
+
+Propagating the baseline uncertainty on the
+normal working scale gives $\se{}^2(D) = 1/D + 1/d_C$. With $d_C = 178$, the margin of the worked example
+is then unattainable without borrowing. The required counts remain far
+above the fixed-baseline values until the baseline rests on thousands of events
+(Table~\ref{tab:baseline}). The exact model of this section is therefore appropriate when the
+baseline comes from a large registry or pooled control arms. Otherwise, the fixed-baseline error rates
+should not be read as unconditional error rates.
+
+The second assumption concerns
+the analysis stage, where the realized $U$ replaces the plug-in $U(D)$. The plug-in exposure is a
+design device only. The fixed foreign baseline and the proportional-hazards relation
+$S_{\mathrm{trt}} = S_0^{\lambda}$, however, remain modeling assumptions of the posterior itself.
+
+\emph{Worked example.} The inputs are the sorafenib summaries of
+Section~\ref{supp:sorafenib}. The foreign hazard ratio is $\lambda_1 = 0.69$, with
+$s_1 = \{\log(0.87) - \log(0.55)\}/(2 \times 1.96) = 0.117$ and $\tau = 0.25\,|\log\lambda_1| = 0.093$. The consistency fraction is $\pi = 0.5$
+(margin $\lambda^{*} = 0.69^{0.5} = 0.831$), the design value is $\tilde{\lambda} = 0.69^{0.8} =
+0.743$, and $\eta = 0.95$ and $v_f = 10$. The moment matching gives
+$\mathrm{Ga}(45.36, 65.02)$ for the informative component and $\mathrm{Ga}(0.335, 0.044)$ for the weakly
+informative component. The exact design requires $D = 210 / 110 / 100$ events at
+$w = 0 / 0.5 / 1$, against $219 / 119 / 108$ from the one-sample normal working model with
+$\se{}^2(D) = 1/D$.
+
+The two working models differ in two respects. The first is the prior family,
+gamma versus log-normal on $\lambda$, matched on the log scale. The second is the likelihood, exponential
+versus normal. Matching two log-scale moments does not make the priors equivalent, so
+the gap is not purely a normal-approximation error. Table~\ref{tab:threemodels} separates the
+two effects by adding the intermediate model with the exact likelihood and a log-normal
+mixture prior. At $\pi = 0.5$, the prior family accounts for $4 / 1 / 1$ events and the
+likelihood approximation for $13 / 10 / 9$. With the weaker consistency fraction $\pi = 0.25$
+($\lambda^{*} = 0.911$), the required counts fall into the small-event regime. At $w = 0.5$, the count is $D = 8$ under
+either prior with the exact likelihood, against $10$ under the normal working model.
+In this instance, the gap is entirely the likelihood approximation. Running \texttt{survival\_exact.py} directly
+reproduces all numbers.
+
+When the expected number of events is moderate
+($D \gtrsim 30$), a normal
+distribution with variance $\approx 1/D$ approximates the gamma posterior for $\log\lambda$ well. On the working scale of the main text, this is the
+one-sample survival analogue, $\se{}^2(D) \approx 1/D$. It is distinct from the
+two-arm rows of main-text Table 1, whose variances are $4/d$ under $1{:}1$ and $4.5/d$ under
+$2{:}1$ randomization. The exact model of this section therefore complements
+the two-arm time-to-event design of the main text and does not reduce to it. Its value is for single-arm bridging
+studies with very small event counts, where the normal approximation to the gamma posterior is
+least reliable.
+
+\section{Additional numerical results}\label{supp:numerics}
+
+\subsection{Success-probability illustration across endpoint types}
+
+Figure~\ref{fig:endpillu} compares, for all three endpoint types, the probability that each
+decision rule succeeds when the true local effect is weaker than the foreign one. In this
+``optimistic borrowing'' scenario, the foreign effect is equivalent to $\mathrm{HR} = 0.55$ and the local
+truth to $\mathrm{HR} = 0.65$, where HR is the hazard ratio. Table~\ref{tab:fig1settings} gives the full settings.
+At small local sample sizes, the Bayesian mixture rule starts well above the frequentist benchmark,
+because the informative component supplies a head start. The assumed
+local truth lies close to the margin, so the frequentist benchmark remains underpowered throughout the
+plotted range. The two rules converge only at sample sizes
+far beyond any realistic bridging study, of order $n = 1{,}500$ in panel A. All curves are analytic and hence exact. Part of the
+Bayesian lift at small $n$ reflects the type I error inflation quantified in
+Table~\ref{tab:condgrid}, so the two displays should be read together.
+
+\begin{table}[ht]
+\centering
+\caption{Configurations for the three panels of Figure~\ref{fig:endpillu}. Effects for the
+binary and time-to-event panels are on the $-\log$ odds-ratio and $-\log$ hazard-ratio scales.
+In each case $w = 0.5$, $\eta = 0.95$, $\pi = 0.5$, $\delta_v = 0$, $v_f = 10$ on the working
+scale, and $\tau = 0.25\,\delta_1$.}
+\label{tab:fig1settings}
+\begin{tabular}{lccc}
+\toprule & Continuous & Binary & Time-to-event \\
+\midrule
+foreign effect $\delta_1$ & 0.50 & $-\log 0.55 = 0.598$ & $-\log 0.55 = 0.598$ \\
+foreign information & $n_1 = 500$/arm & $n_1 = 500$/arm, $p_C = 0.30$ & $d_1 = 300$ events \\
+local truth $\delta_2$ & 0.35 & $-\log 0.65 = 0.431$ & $-\log 0.65 = 0.431$ \\
+margin $\dstar$ & 0.25 & 0.299 & 0.299 \\
+sampling variance $\se{2}^2$ & $2/n$ & Table 1 of main text & $4/d$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{simulation.png}
+\caption{Probability of success at the assumed local effect, by local sample size (or events).
+The curves show the Bayesian mixture rule ($w = 0.5$, $\eta = 0.95$) and the frequentist benchmark
+($\alpha = 0.05$, labeled ``Frequentist test''). The local truth is weaker than the foreign effect ($\mathrm{HR}$-equivalent
+$0.65$ against $0.55$). \textbf{A}: continuous endpoint (mean difference). \textbf{B}: binary
+endpoint (log odds ratio). \textbf{C}: time-to-event endpoint (log hazard ratio). All curves are
+computed analytically.}
+\label{fig:endpillu}
+\end{figure}
+
+\subsection{Conditional-criterion design grid}
+
+Table~\ref{tab:condgrid} reports the exploratory sample sizes under the conditional criterion
+(main-text Eq.~12) for the full design grid. The scenario is that of main-text Section~3.1, and
+main-text Section~3.2 discusses the results. The grid crosses design values $\dv \in \{0.35, 0.50, 0.65\}$ and
+thresholds $\eta \in \{0.85, 0.90, 0.95\}$ with $w \in \{0, 0.5, 1\}$.
+
+\begin{table}[ht]
+\centering
+\caption{Required per-arm sample size $n_{\mathrm{B}}$ under the conditional criterion
+(main-text Eq.~12) and type I error rate $\alpha$ at the margin $\dstar$, continuous endpoint
+(settings of main-text Section~3.1). The $w=0$ column essentially coincides with the
+frequentist benchmark at level $1-\eta$. Entries below roughly $n = 10$ lie where the normal
+approximation is least reliable and are shown for completeness only.}
+\label{tab:condgrid}
+\begin{tabular}{cc|ccc|ccc}
+\toprule
+\multicolumn{2}{c|}{\textbf{Design}} & \multicolumn{3}{c|}{$n_{\mathrm{B}}$} & \multicolumn{3}{c}{$\alpha$ at $\dstar$} \\
+$\dv$ & $\eta$ & $w{=}0$ & $w{=}0.5$ & $w{=}1$ & $w{=}0$ & $w{=}0.5$ & $w{=}1$ \\
+\midrule
+\multirow{3}{*}{0.35} & 0.85 & 217 & 109 & 90  & 0.149 & 0.231 & 0.251 \\
+                      & 0.90 & 330 & 226 & 211 & 0.100 & 0.144 & 0.152 \\
+                      & 0.95 & 543 & 440 & 427 & 0.050 & 0.069 & 0.072 \\
+\midrule
+\multirow{3}{*}{0.50} & 0.85 & 35  & 13  & 7   & 0.148 & 0.267 & 0.323 \\
+                      & 0.90 & 54  & 30  & 25  & 0.099 & 0.170 & 0.189 \\
+                      & 0.95 & 88  & 63  & 59  & 0.049 & 0.081 & 0.087 \\
+\midrule
+\multirow{3}{*}{0.65} & 0.85 & 14  & 6   & 4   & 0.146 & 0.247 & 0.318 \\
+                      & 0.90 & 21  & 13  & 11  & 0.098 & 0.156 & 0.176 \\
+                      & 0.95 & 35  & 27  & 25  & 0.049 & 0.074 & 0.079 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Full operating-characteristics grid}
+
+Table~\ref{tab:fullgrid} completes Table~\ref{tab:condgrid} with the power at $\delta_2 = \delta_1$ and
+the PPoS for the full design grid of the main text. As discussed there, power at $\delta_1$
+depends on how conservative the design value $\dv$ is relative to $\delta_1$ and not on $w$.
+
+\begin{table}[ht]
+\centering
+\caption{Power at $\delta_2 = \delta_1 = 0.5$ and heterogeneity-aware PPoS (design prior
+$N(\delta_1, \se{1}^2 + \tau^2)$) for the full design grid (continuous endpoint; settings of
+main-text Section 3.1).}
+\label{tab:fullgrid}
+\begin{tabular}{cc|ccc|ccc}
+\toprule
+\multicolumn{2}{c|}{\textbf{Design}} & \multicolumn{3}{c|}{power at $\delta_1$} & \multicolumn{3}{c}{PPoS} \\
+$\dv$ & $\eta$ & $w{=}0$ & $w{=}0.5$ & $w{=}1$ & $w{=}0$ & $w{=}0.5$ & $w{=}1$ \\
+\midrule
+\multirow{3}{*}{0.35} & 0.85 & 0.94 & 0.87 & 0.84 & 0.70 & 0.69 & 0.69 \\
+                      & 0.90 & 0.97 & 0.94 & 0.94 & 0.70 & 0.70 & 0.70 \\
+                      & 0.95 & 0.99 & 0.99 & 0.99 & 0.71 & 0.71 & 0.71 \\
+\midrule
+\multirow{3}{*}{0.50} & 0.85 & 0.50 & 0.51 & 0.50 & 0.50 & 0.51 & 0.50 \\
+                      & 0.90 & 0.50 & 0.51 & 0.50 & 0.50 & 0.50 & 0.50 \\
+                      & 0.95 & 0.50 & 0.50 & 0.50 & 0.50 & 0.50 & 0.50 \\
+\midrule
+\multirow{3}{*}{0.65} & 0.85 & 0.35 & 0.40 & 0.45 & 0.38 & 0.41 & 0.46 \\
+                      & 0.90 & 0.31 & 0.36 & 0.37 & 0.36 & 0.38 & 0.39 \\
+                      & 0.95 & 0.27 & 0.30 & 0.30 & 0.34 & 0.35 & 0.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sensitivity to the between-region heterogeneity $\tau$}
+
+Table~\ref{tab:tausens} reports the effect of the heterogeneity parameter on both sample size
+criteria in the scenario of main-text Section~3.1. It covers the conditional criterion
+($\dv = 0.50$, $\eta = 0.95$, $w = 0.5$), the recommended power-calibrated criterion
+($80\%$ power at $\delta_1$, $w = 0.5$), and the budgeted design
+$(w^{*}, n_{\mathrm{pow}}(w^{*}))$ at $\alpha_{\max} = 0.075$.
+
+Smaller $\tau$ concentrates the
+informative component and strengthens borrowing. This reduces $n_{\mathrm{B}}$ but inflates
+$\alpha$ under either criterion. For $\tau \le 0.1$, the full-borrowing conditional design
+degenerates to $n_{\mathrm{B}} = 2$ with a type I error rate of $0.77$ ($\tau = 0.1$) or $1.00$
+($\tau = 0$). This is the regime discussed in main-text Section~2.4. Without any discount, even
+$w = 0.5$ gives $n_{\mathrm{B}} = 8$ at $\alpha = 0.33$ and a power-calibrated sample size of $35$ at
+$\alpha = 0.42$. Larger $\tau$ smoothly recovers the no-borrowing designs
+($n_{\mathrm{B}} = 88$ conditional, $199$ power-calibrated).
+
+The stable sample size of the budgeted design is not a robustness result. Whenever the budget binds ($\tau \le 0.25$ here), the boundary is
+the level-$0.075$ critical value. The sample size is then the level-$0.075$ frequentist sample size
+$\lceil 166.5 \rceil = 167$ whatever $\tau$ (main-text Remark~2). In that range, $\tau$ only moves the
+admissible weight $w^{*}$, which shrinks as the prior sharpens ($0.39 \to 0.03$). For
+$\tau \ge 0.35$, the realized $\alpha$ at $w = 1$ is already below the budget. Then $w^{*} = 1$,
+and the power requirement under full borrowing sets the sample size ($178$, $188$). The robustness of a
+fixed design to a misspecified $\tau$, $\sigma$, or effect is a different question, which
+Section~\ref{supp:robust} examines.
+
+\begin{table}[ht]
+\centering
+\caption{Sensitivity to $\tau$ (settings of main-text Section~3.1). Conditional criterion at
+$\dv = 0.50$, $\eta = 0.95$, at $w = 0.5$ and at full borrowing $w = 1$; power-calibrated
+criterion at $80\%$ power for $\delta_a = \delta_1$, $w = 0.5$; budgeted design with $w^{*} = \sup\{w : \alpha(w, n_{\mathrm{pow}}(w)) \le 0.075\}$. The row $\tau = 0$ (no
+heterogeneity discount) is included to show the degeneracy discussed in main-text Section~2.4. The budgeted design is in bold.}
+\label{tab:tausens}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{cc|cc|cc|cc|cc}
+\toprule
+ & & \multicolumn{2}{c|}{conditional ($w{=}0.5$)} & \multicolumn{2}{c|}{conditional ($w{=}1$)} & \multicolumn{2}{c|}{power-calibrated ($w{=}0.5$)} & \multicolumn{2}{c}{\textbf{budgeted}} \\
+$\tau$ & $v_g$ & $n_{\mathrm{B}}$ & $\alpha$ at $\dstar$ & $n_{\mathrm{B}}$ & $\alpha$ at $\dstar$ & $n_{\mathrm{pow}}$ & $\alpha$ at $\dstar$ & \boldmath$w^{*}$ & \boldmath$n$ \\
+\midrule
+0    & 0.010 &  8 & 0.325 &  2 & 1.000 &  35 & 0.422 & \textbf{0.029} & \textbf{167} \\
+0.10 & 0.020 & 17 & 0.236 &  2 & 0.774 &  80 & 0.231 & \textbf{0.043} & \textbf{167} \\
+0.15 & 0.033 & 36 & 0.146 & 26 & 0.188 & 123 & 0.132 & \textbf{0.071} & \textbf{167} \\
+0.25 & 0.073 & 63 & 0.081 & 59 & 0.087 & 165 & 0.077 & \textbf{0.390} & \textbf{167} \\
+0.35 & 0.133 & 74 & 0.065 & 72 & 0.068 & 181 & 0.063 & \textbf{1.000} & \textbf{178} \\
+0.50 & 0.260 & 81 & 0.057 & 79 & 0.058 & 190 & 0.056 & \textbf{1.000} & \textbf{188} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sensitivity to the foreign estimate itself}
+
+All operating characteristics in the paper are conditional on the completed foreign estimate.
+The value $\delta_1$ is treated as fixed, and the margin $\dstar = \pi\delta_1$ inherits it. The
+reported error rates are therefore not unconditional rates over repeated foreign and local programs. As a design-stage sensitivity analysis, we set $\delta_1$ to the lower $95\%$ confidence
+limit of the foreign estimate in the main scenario, $0.5 - 1.96 \times 0.1 = 0.304$. The
+margin is re-derived as $\dstar = 0.152$, and the informative prior is re-centered accordingly.
+This roughly triples the power-calibrated sample size at $w = 0.5$ ($165 \to 502$). It moves the budgeted design from $(w^{*} = 0.39, n = 167)$ to $(w^{*} = 1, n = 499)$. The smaller
+distance between the margin and the assumed local effect dominates the sample size. The $\alpha$-inflation from
+borrowing falls below the budget even under full borrowing, because the re-centered prior sits closer
+to the re-derived margin. The procedure applies unchanged, and only its inputs move. Script
+\texttt{run\_table1.py} reproduces both rows.
+
+\subsection{Conditional-criterion detail and case-study curves}
+
+Table~\ref{tab:condetail} reports the detailed operating characteristics of the conditional
+criterion in the scenario $\dv = 0.50$, $\eta = 0.95$ of the main text. The
+rejection boundary is essentially constant in $w$ once $n$ is re-solved. Power at a true
+effect equal to the design value is close to $50\%$ for every $w$, the structural property
+discussed in main-text Sections~2.3 and~3.2. Figure~\ref{fig:condcurves} shows the
+conditional-criterion sample size curves for the two case studies of main-text Section~4 and
+for the olmesartan and sorafenib examples of Sections~\ref{supp:olmesartan}
+and~\ref{supp:sorafenib}. The curves are useful for exploratory
+comparison, but they are not budget-constrained designs. For sitagliptin, the conditional sample size at
+$w = 0$ is $79$ per arm, close to the $76$ enrolled in the actual Japanese study. That study
+was sized for superiority over placebo, so the agreement is context, not validation. For
+lenvatinib, it is $58$ events, below both the $104$ targeted by the actual Chinese trial and
+the roughly $76$ at its early stop.
+
+\begin{table}[ht]
+\centering
+\caption{Conditional-criterion operating characteristics at $\dv = 0.50$, $\eta = 0.95$
+(continuous endpoint; settings of main-text Section~3.1). PPoS uses the heterogeneity-aware
+design prior.}
+\label{tab:condetail}
+\begin{tabular}{cccccc}
+\toprule
+$w$ & $n_{\mathrm{B}}$ & boundary $b(n_{\mathrm{B}})$ & $\alpha$ at $\dstar$ & power at $\delta_1$ & PPoS \\
+\midrule
+0    & 88 & 0.499 & 0.049 & 0.503 & 0.502 \\
+0.25 & 68 & 0.499 & 0.074 & 0.504 & 0.502 \\
+0.50 & 63 & 0.499 & 0.081 & 0.503 & 0.501 \\
+0.75 & 61 & 0.499 & 0.085 & 0.503 & 0.502 \\
+1    & 59 & 0.500 & 0.087 & 0.500 & 0.500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{Casestudy_conditional.png}
+\caption{Conditional-criterion sample sizes (main-text Eq.~12) against the prior weight for
+the four retrospective examples. \textbf{A}, \textbf{B}: sitagliptin and lenvatinib (main-text Section~4).
+\textbf{C}: olmesartan (Section~\ref{supp:olmesartan}). \textbf{D}: sorafenib (Section~\ref{supp:sorafenib}).
+Dashed lines mark the actual sitagliptin bridging study ($n = 76$ per arm) and the events
+targeted by the actual Chinese lenvatinib trial ($104$). For sorafenib, the dashed line marks the events implied by the actual local trial under its $2{:}1$ randomization. No verifiable enrollment
+figure is available for the olmesartan program (panel C). These curves are exploratory
+comparisons, not budget-constrained designs.}
+\label{fig:condcurves}
+\end{figure}
+
+Figure~\ref{fig:poscompare} extends the comparison of main-text Table~4 to the full range of
+local sample sizes (main-text Section~3.4). The error of the retention rule at the margin is
+$50\%$ for every $n$. The error of the local significance test at the margin grows with $n$, from
+$0.08$ to $0.87$ over the plotted range, because that test addresses $\delta_2 > 0$ and not
+$\delta_2 > \dstar$. The frequentist benchmark at the matched
+realized level of the mixture rule ($\alpha = 0.077$) tracks the mixture rule closely in both panels. The mixture
+rule shown is the power-calibrated design with $w = 0.5$ (main-text Table~2). All curves are
+analytic (\texttt{run\_figure4.py}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{pos_compare.png}
+\caption{Probability of declaring consistency by local per-arm sample size, in the scenario of main-text Section~3.1. The curves show the proposed mixture rule ($w = 0.5$) and the two
+established rules of main-text Table~4. The retention rule is the single-region adaptation
+of Method 1 of the Japanese Ministry of Health, Labour and Welfare (MHLW). They also show the frequentist benchmark of main-text Section~2.1 ($\alpha = 0.05$, labeled ``Consistency test'') and the same benchmark at the matched realized level ($\alpha = 0.077$,
+dashed). \textbf{A}: at the
+consistent truth $\delta_2 = \delta_1$ (higher is better). \textbf{B}: at the margin $\dstar$
+(lower is better; dotted line at $0.5$). All curves are computed analytically under main-text
+Eq.~1.}
+\label{fig:poscompare}
+\end{figure}
+
+\paragraph{Calculations behind main-text Table~4.}
+Every rule in main-text Table~4 declares consistency when the local estimate $\dhat$ exceeds a
+threshold $c$. For the retention rule, the threshold is $c = \pi\,\delta_1 = \dstar$, so the
+probability of declaring consistency at the margin is $0.5$ for every $n$. For the local
+significance test at one-sided level $0.025$, it is $c = z_{0.975}\,\se{2}(n)$. For the
+frequentist benchmark at level $\alpha$, it is $c = \dstar + z_{1-\alpha}\,\se{2}(n)$.
+For the budgeted design, it is the boundary $b(n)$. Here $\se{2}(n) = \sqrt{2\sigma^2/n}$ is
+the standard error of $\dhat$. Under main-text Eq.~1, the probability of declaring consistency
+at a true effect $\delta_2$ is $1 - \Phi\{(c - \delta_2)/\se{2}(n)\}$.
+
+A rule of this form that has probability $\alpha$ at the margin and probability $0.8$ at
+$\delta_2 = \delta_1$ must satisfy
+\[
+\se{2}(n) \;=\; \frac{\delta_1 - \dstar}{z_{1-\alpha} + z_{0.8}}, \qquad
+c \;=\; \dstar + z_{1-\alpha}\,\se{2}(n).
+\]
+Its sample size is therefore that of main-text Eq.~3, whatever the form of the rule. This is
+why the frequentist benchmark at the matched levels has the sample sizes of the
+budgeted designs ($145$ and $167$). The thresholds also agree, with $b(145) = c = 0.401$ and
+$b(167) = c = 0.408$ (main-text Remark~2). A budgeted design and its matched test therefore
+make the same decision at every $\dhat$. They differ only in the estimate of $\delta_2$ that
+they report.
+
+The root mean squared error (RMSE) of an estimator $T(\dhat)$ of $\delta_2$ is its typical distance
+from the true effect over repeated bridging studies,
+\[
+\mathrm{RMSE}(\delta_2) \;=\; \left[\int \left\{T(x) - \delta_2\right\}^{2}
+N\!\left(x;\, \delta_2,\, \se{2}^{2}(n)\right) dx\right]^{1/2},
+\]
+and its square is the squared bias of $T$ plus the variance of $T$. The rules without borrowing
+report $T(\dhat) = \dhat$. This estimate is unbiased, so its RMSE is the standard error
+$\se{2}(n)$ at every $\delta_2$, which gives $0.295$, $0.178$, $0.117$, $0.109$, and $0.101$
+for $n = 23$, $63$, $145$, $167$, and $198$. The budgeted design reports the posterior mean,
+$T(\dhat) = (1 - \tilde{w})\,m_f + \tilde{w}\,m_g$, with $m_f$, $m_g$, and $\tilde{w}$ from
+main-text Eqs.~7 and~8. This is a nonlinear function of $\dhat$, so the integral is
+evaluated by Gauss--Hermite quadrature with $120$ nodes, as in Table~\ref{tab:fixed}. The
+posterior mean is $\dhat$ pulled toward $\delta_1$. For the design with $n = 167$, it is
+$0.500$ at $\dhat = 0.5$, $0.279$ at $\dhat = 0.25$, and $0.043$ at $\dhat = 0$
+(Table~\ref{tab:ess}). Under agreement, this pull toward $\delta_1$ lowers the variance and
+adds no bias (bias $-0.0001$, standard deviation $0.096$, against $0.109$ for $\dhat$). Under
+conflict, it adds bias (bias $+0.040$, standard deviation $0.111$, RMSE $0.118$). For the
+design with $n = 145$, the bias is $-0.0003$ and the standard deviation $0.094$ under
+agreement. Under conflict, they are $+0.013$ and $0.128$, with RMSE $0.129$. Simulating
+$4 \times 10^{6}$ local estimates per case reproduces the four RMSE values to three decimals.
+Script \texttt{run\_table4.py} reproduces main-text Table~4 and, with the option
+\texttt{-{}-check}, this simulation.
+
+\subsection{Verification with simulated individual-level data}\label{supp:verify}
+
+The main-text operating characteristics are exact under the normal working model (main-text
+Eq.~1) with the design variance plugged in. At the analysis stage, the decision depends on both the
+estimate and its estimated standard error. For binary and time-to-event endpoints, the
+estimate itself is only approximately normal. Table~\ref{tab:verify} therefore applies the mixture rule to simulated individual-level
+trials with the estimated variance. For
+every design point, it reports the rejection rate at two true local effects, the margin $\dstar$ (type I
+error) and the assumed local effect $\delta_a$ (power). Each rate appears next to the analytic value at the same
+truth, with a $95\%$ Wilson Monte Carlo interval. Two diagnostics separate the sources of any
+discrepancy. The first is the rejection rate obtained when the design plug-in variance is applied to the
+same simulated estimates, which isolates the effect of estimating the standard error. The second is the
+ratio of the mean estimated variance to the design variance. The design points include the final
+selected designs of the paper, namely the main-scenario budgeted design and the budgeted designs of the
+four retrospective examples. They also include a set of binary and time-to-event configurations that vary the baseline event rate,
+cell sparsity, allocation ratio, and censoring proportion.
+
+Continuous endpoints use normal data with the pooled sample variance. Binary endpoints use
+Bernoulli outcomes, the sample log odds ratio, and its Wald variance, with the usual $0.5$
+correction when a cell is empty. For these, the foreign trial has $n_1 = 500$ per arm and odds ratio
+$0.55$, with $w = 0.5$ and $\tau = 0.25\,\delta_1$, and the analytic variance uses the true rates at
+each truth. Time-to-event endpoints use exponential event times with a two-group Cox partial
+likelihood, fitted by Newton iterations on the Breslow partial likelihood with the model-based standard error.
+Trials are event-driven. They are analyzed at exactly $d$ events with administrative censoring of the
+remaining patients, so that the stated proportion is censored. For these, the foreign trial has
+$d_1 = 300$ events and hazard ratio $0.55$, with $w = 0.5$ and $\tau = 0.25\,\delta_1$. The
+design variance is $4/d$ at $1{:}1$ and $4.5/d$ at $2{:}1$ allocation. The lenvatinib and
+sorafenib rows use their own foreign summaries and budgeted designs, at $2{:}1$ allocation with
+$30\%$ censored. Script \texttt{run\_verify.py} reproduces the table.
+
+\begin{table}[ht]
+\centering
+\caption{Analytic versus simulated rejection rates of the mixture rule at the margin
+($\dstar$, type I error) and at the assumed local effect ($\delta_a$). The variance is estimated
+from each simulated trial. ``plug-in'': the same simulated estimates judged with the design
+variance. $\bar{s}^2/s^2$: mean estimated variance over the design variance. MC interval:
+$95\%$ Wilson interval for the empirical rate. The assumed local effect is $\delta_a = \delta_1$ for the binary and time-to-event configurations, $0.8\,\delta_1$ for the case-study designs, and $\delta_1$ for the main scenario. Rows in bold are the budgeted designs.}
+\label{tab:verify}
+\scriptsize
+\setlength{\tabcolsep}{1.4pt}
+\begin{tabular}{llcccccccc}
+\toprule
+Endpoint & Design & $w$ & truth & analytic & empirical & MC interval & plug-in & $\bar{s}^2/s^2$ & trials \\
+\midrule
+continuous & \textbf{main budgeted, \boldmath$n = 167$} & 0.39 & $\dstar$ & 0.075 & 0.074 & (0.072, 0.075) & 0.074 & 1.00 & 100k \\
+ & & & $\delta_a$ & 0.801 & 0.802 & (0.799, 0.804) & 0.801 & 1.00 & 100k \\
+continuous & \textbf{olmesartan budgeted, \boldmath$n = 96$} & 0.16 & $\dstar$ & 0.075 & 0.075 & (0.073, 0.077) & 0.074 & 1.00 & 100k \\
+ & & & $\delta_a$ & 0.801 & 0.801 & (0.798, 0.803) & 0.800 & 1.00 & 100k \\
+continuous & \textbf{sitagliptin budgeted, \boldmath$n = 151$} & 0.10 & $\dstar$ & 0.075 & 0.075 & (0.074, 0.077) & 0.075 & 1.00 & 100k \\
+ & & & $\delta_a$ & 0.802 & 0.802 & (0.800, 0.804) & 0.802 & 1.00 & 100k \\
+\midrule
+binary & $p_C = 0.30$, $n = 50$ & 0.50 & $\dstar$ & 0.119 & 0.118 & (0.116, 0.120) & 0.130 & 1.05 & 100k \\
+ & & & $\delta_a$ & 0.283 & 0.280 & (0.277, 0.283) & 0.299 & 1.07 & 100k \\
+binary & $p_C = 0.30$, $n = 100$ & 0.50 & $\dstar$ & 0.143 & 0.143 & (0.141, 0.145) & 0.150 & 1.02 & 100k \\
+ & & & $\delta_a$ & 0.426 & 0.432 & (0.429, 0.435) & 0.440 & 1.03 & 100k \\
+binary & $p_C = 0.10$, $n = 50$ (3 events$^{\ast}$) & 0.50 & $\dstar$ & 0.040 & 0.007 & (0.007, 0.008) & 0.073 & 1.34 & 100k \\
+ & & & $\delta_a$ & 0.080 & 0.010 & (0.010, 0.011) & 0.141 & 1.40 & 100k \\
+binary & $p_C = 0.10$, $n = 150$ (9 events$^{\ast}$) & 0.50 & $\dstar$ & 0.072 & 0.059 & (0.058, 0.061) & 0.083 & 1.08 & 100k \\
+ & & & $\delta_a$ & 0.207 & 0.179 & (0.176, 0.181) & 0.221 & 1.11 & 100k \\
+binary & $p_C = 0.10$, $n = 300$ (17 events$^{\ast}$) & 0.50 & $\dstar$ & 0.088 & 0.084 & (0.082, 0.086) & 0.096 & 1.04 & 100k \\
+ & & & $\delta_a$ & 0.338 & 0.329 & (0.326, 0.332) & 0.346 & 1.05 & 100k \\
+binary & $p_C = 0.05$, $n = 600$ (17 events$^{\ast}$) & 0.50 & $\dstar$ & 0.068 & 0.065 & (0.064, 0.067) & 0.078 & 1.04 & 100k \\
+ & & & $\delta_a$ & 0.294 & 0.285 & (0.283, 0.288) & 0.297 & 1.05 & 100k \\
+\midrule
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & $d = 38$, $1{:}1$, $30\%$ censored & 0.50 & $\dstar$ & 0.183 & 0.181 & (0.176, 0.187) & 0.187 & 1.02 & 20k \\
+ & & & $\delta_a$ & 0.507 & 0.502 & (0.495, 0.509) & 0.511 & 1.05 & 20k \\
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & $d = 75$, $1{:}1$, $30\%$ censored & 0.50 & $\dstar$ & 0.185 & 0.184 & (0.179, 0.190) & 0.186 & 1.01 & 20k \\
+ & & & $\delta_a$ & 0.655 & 0.658 & (0.651, 0.664) & 0.661 & 1.04 & 20k \\
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & $d = 75$, $2{:}1$, $10\%$ censored & 0.50 & $\dstar$ & 0.187 & 0.198 & (0.192, 0.203) & 0.197 & 1.00 & 20k \\
+ & & & $\delta_a$ & 0.629 & 0.636 & (0.629, 0.642) & 0.635 & 1.02 & 20k \\
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & $d = 75$, $2{:}1$, $30\%$ censored & 0.50 & $\dstar$ & 0.187 & 0.191 & (0.186, 0.196) & 0.184 & 0.96 & 20k \\
+ & & & $\delta_a$ & 0.629 & 0.648 & (0.641, 0.654) & 0.639 & 0.94 & 20k \\
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & $d = 75$, $2{:}1$, $50\%$ censored & 0.50 & $\dstar$ & 0.187 & 0.187 & (0.181, 0.192) & 0.177 & 0.95 & 20k \\
+ & & & $\delta_a$ & 0.629 & 0.648 & (0.642, 0.655) & 0.634 & 0.92 & 20k \\
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & \textbf{lenvatinib budgeted, \boldmath$d = 107$, $2{:}1$, $30\%$} & 0.17 & $\dstar$ & 0.075 & 0.078 & (0.074, 0.082) & 0.073 & 0.94 & 20k \\
+ & & & $\delta_a$ & 0.801 & 0.820 & (0.815, 0.825) & 0.812 & 0.98 & 20k \\
+\multirow{2}{*}{\shortstack[l]{time-to-\\event}} & \textbf{sorafenib budgeted, \boldmath$d = 1890$, $2{:}1$, $30\%$} & 0.14 & $\dstar$ & 0.075 & 0.072 & (0.068, 0.075) & 0.068 & 0.97 & 20k \\
+ & & & $\delta_a$ & 0.800 & 0.808 & (0.802, 0.813) & 0.801 & 0.96 & 20k \\
+\bottomrule
+\multicolumn{10}{l}{\footnotesize $n$ is per arm; $^{\ast}$expected number of events in the treated arm at $\delta_2 = \delta_1$.}
+\end{tabular}
+\end{table}
+
+Three conclusions follow. First, the analytic rates agree with the simulated
+ones to within $0.01$ for the continuous designs of the paper. The same holds for binary designs with
+about $15$ or more expected events in every cell. The small residual gaps in the binary case have two causes that largely cancel. The Wald
+variance of the log odds ratio slightly exceeds the design variance, and the estimate is biased
+away from the null.
+
+Second, with fewer expected events, the working
+model fails in the conservative direction. At $p_C = 0.10$ and $n = 150$ per arm (nine expected
+treated-arm events), the analytic rates overstate the type I error by $0.013$ and power by
+$0.028$. At $n = 50$ per arm (three expected events), the rule practically never rejects,
+because the estimated variance is very large. Such designs should be sized by simulation, for
+which the script provides the machinery.
+
+Third, for time-to-event endpoints at $1{:}1$ allocation, the
+agreement is within $0.005$ down to $d = 38$ events. At $2{:}1$ allocation, the design variance
+$4.5/d$ is slightly conservative when the hazard ratio is below one, where the estimated variance is
+$4$--$8\%$ smaller. The realized power then exceeds the analytic value by up to $0.02$, while the
+type I error rate is reproduced within $0.01$. Heavier censoring does not change this picture. At the
+sorafenib design size, the realized type I error rate is $0.072$ against the budgeted $0.075$, and
+the power is $0.81$ against $0.80$. The lenvatinib design ($d = 107$) is the one furthest from the
+null, with hazard ratios $0.46$ at the margin and $0.29$ at the assumed local effect. There, the realized
+type I error rate is $0.078$ (Monte Carlo interval $0.074$--$0.082$) and the power $0.82$. The budget is
+thus met within Monte Carlo error, and the design variance is again conservative for power.
+
+\subsection{Robustness of the fixed design and effective sample sizes}\label{supp:robust}
+
+Table~\ref{tab:tausens} re-optimizes the weight for every $\tau$. As main-text Remark~2
+explains, its stable sample size is a consequence of the budget binding and not evidence of
+robustness. The relevant question for a protocol is what a fixed design delivers when
+the truth departs from its assumptions. Table~\ref{tab:fixed} addresses it with two fixed designs. They are the budgeted design of
+main-text Table~2 ($w^{*} = 0.39$, $n = 167$, boundary computed under $\sigma = 1$) and the
+no-borrowing design ($w = 0$, $n = 199$). The local estimate is generated from
+$N(\delta_2, 2\sigma^2/n)$ with the true $\sigma \in \{0.8, 1, 1.25\}$ and the true
+$\delta_2 \in \{\dstar, 0.8\,\delta_1, \delta_1\}$. Besides the rejection probability, the
+table reports the bias and RMSE of the posterior mean and the coverage of
+the equal-tailed $95\%$ credible interval, as estimators of $\delta_2$. Bias and RMSE use
+Gauss--Hermite quadrature. Coverage is exact, by the monotonicity of the posterior quantiles
+in $\dhat$.
+
+A misspecified variance affects both designs in the same way. It is the familiar
+weakness of the known-variance working model. With $\sigma = 1.25$, the type I error rate at the margin rises to
+$0.125$ for the budgeted design and to $0.094$ for the no-borrowing design. Coverage falls to
+$0.89$ and $0.88$. Borrowing adds a bias of the posterior mean toward $\delta_1$, in exchange for a slightly smaller RMSE. The bias
+is largest at the margin ($+0.028$, $11\%$ of $\dstar$) and vanishes at $\delta_2 = \delta_1$.
+The true $\tau$ enters only the prior, so it does not affect the frequentist
+operating characteristics of a fixed design. It changes the PPoS,
+which for the fixed budgeted design is $0.70 / 0.63 / 0.57$ under design priors with
+$\tau = 0.10 / 0.25 / 0.50$.
+
+\begin{table}[ht]
+\centering
+\caption{Operating characteristics of two fixed designs (boundary computed under
+$\sigma = 1$) when the true standard deviation and the true local effect depart from the design
+assumptions (main-text scenario; $\delta_1 = 0.5$, $\dstar = 0.25$). Bias, RMSE, and coverage
+refer to the posterior mean and the equal-tailed $95\%$ credible interval as estimators of
+$\delta_2$.}
+\label{tab:fixed}
+\begin{tabular}{llcccccc}
+\toprule
+Design & true $\sigma$ & true $\delta_2$ & $\Pr(\text{reject})$ & bias & RMSE & coverage \\
+\midrule
+\multirow{9}{*}{\shortstack[l]{\textbf{budgeted design}\\ \boldmath$w^{*} = 0.39$, $n = 167$}}
+ & 0.80 & 0.25 & 0.036 & $+0.028$ & 0.084 & 0.985 \\
+ & 0.80 & 0.40 & 0.466 & $+0.012$ & 0.078 & 0.990 \\
+ & 0.80 & 0.50 & 0.855 & $\phantom{+}0.000$ & 0.077 & 0.991 \\
+ & 1.00 & 0.25 & 0.075 & $+0.028$ & 0.103 & 0.952 \\
+ & 1.00 & 0.40 & 0.473 & $+0.012$ & 0.097 & 0.962 \\
+ & 1.00 & 0.50 & 0.801 & $\phantom{+}0.000$ & 0.096 & 0.964 \\
+ & 1.25 & 0.25 & 0.125 & $+0.027$ & 0.128 & 0.891 \\
+ & 1.25 & 0.40 & 0.478 & $+0.012$ & 0.122 & 0.903 \\
+ & 1.25 & 0.50 & 0.750 & $\phantom{+}0.000$ & 0.121 & 0.906 \\
+\midrule
+\multirow{9}{*}{\shortstack[l]{no borrowing\\ $w = 0$, $n = 199$}}
+ & 0.80 & 0.25 & 0.020 & $\phantom{+}0.000$ & 0.080 & 0.986 \\
+ & 0.80 & 0.40 & 0.425 & $\phantom{+}0.000$ & 0.080 & 0.986 \\
+ & 0.80 & 0.50 & 0.855 & $\phantom{+}0.000$ & 0.080 & 0.986 \\
+ & 1.00 & 0.25 & 0.050 & $\phantom{+}0.000$ & 0.100 & 0.950 \\
+ & 1.00 & 0.40 & 0.440 & $\phantom{+}0.000$ & 0.100 & 0.950 \\
+ & 1.00 & 0.50 & 0.801 & $\phantom{+}0.000$ & 0.100 & 0.950 \\
+ & 1.25 & 0.25 & 0.094 & $\phantom{+}0.000$ & 0.125 & 0.883 \\
+ & 1.25 & 0.40 & 0.452 & $\phantom{+}0.000$ & 0.125 & 0.883 \\
+ & 1.25 & 0.50 & 0.751 & $\phantom{+}0.000$ & 0.125 & 0.883 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The updated weight $\tilde{w}$ is a posterior model probability. It does not measure how much
+information the analysis borrowed. Table~\ref{tab:ess} reports the ESS
+of the informative component in the variance-ratio sense recommended by the FDA draft guidance.
+This is $\mathrm{ESS} = u/v_g$, where $u$ is the sampling variance contributed by one design unit
+($2\sigma^2$ per patient per arm for a continuous endpoint; $4.5$ per event under $2{:}1$
+allocation). The table also reports the information that the mixture posterior carries beyond the
+local data, $u/\mathrm{Var}(\delta_2 \mid \dhat) - n$, at selected local estimates for the
+budgeted design of main-text Table~2. Under agreement with the foreign effect, the posterior uses
+$24$ of the $28$ patients per arm that the component is worth. Under conflict ($\dhat = 0$), the weight is still
+$0.61$, but the bimodal posterior is no more precise than the local data alone. Effectively
+nothing was borrowed. For the four retrospective examples (sitagliptin, lenvatinib,
+olmesartan, sorafenib), the informative components are worth $35$ patients per arm, $26$
+events, $17$ patients per arm, and $202$ events. The local designs are $151$ per arm, $107$
+events, $96$ per arm, and $1{,}890$ events.
+
+\begin{table}[ht]
+\centering
+\caption{Effective sample sizes. Top: variance-ratio ESS of the informative component for
+the main scenario and the four retrospective examples. Bottom: updated weight, posterior mean with
+$95\%$ credible interval (CrI), and information carried by the mixture posterior beyond the local
+data, in patients per arm. These refer to selected local estimates at the fixed budgeted design of main-text Table~2 ($w^{*} = 0.39$,
+$n = 167$).}
+\label{tab:ess}
+\small
+\begin{tabular}{lcc}
+\toprule
+Informative component & $v_g$ & ESS \\
+\midrule
+main scenario (per arm) & 0.0725 & 27.6 \\
+sitagliptin (per arm) & 0.046 & 35.2 \\
+lenvatinib (events, $2{:}1$) & 0.176 & 25.6 \\
+olmesartan (per arm) & 26.4 & 17.1 \\
+sorafenib (events, $2{:}1$) & 0.0223 & 201.9 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.9em}
+\begin{tabular}{cccc}
+\toprule
+$\dhat$ & $\tilde{w}$ & posterior mean ($95\%$ CrI) & ESS beyond $n$ \\
+\midrule
+0.50 & 0.876 & 0.500 (0.299, 0.701) & $+23.7$ \\
+0.35 & 0.860 & 0.368 (0.166, 0.569) & $+22.2$ \\
+0.25 & 0.828 & 0.279 (0.075, 0.481) & $+19.1$ \\
+0.00 & 0.613 & 0.043 ($-0.177$, 0.255) & $-2.0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Main-text Section~2.4 states that the type I error rate at the margin, $\alpha(w, n)$, increases
+with $w$. This holds for $n \ge 10$ in the main scenario and for every design reported in the paper,
+but not universally. At very small $n$, the rejection boundary $b(n)$ at $\eta = 0.95$ lies far
+above $\delta_1$. The informative component then pulls the posterior mean down toward
+$\delta_1$, and borrowing makes success harder, so $\alpha$ decreases in $w$. For $n = 2$,
+$\alpha(0, 2) = 0.040$ and $\alpha(1, 2) = 0.002$. The reversal persists up to $n = 9$ and,
+with $\tau = 0.5$, up to $n = 10$. Script \texttt{run\_robustness.py} reproduces
+Tables~\ref{tab:fixed} and~\ref{tab:ess} and this check. Script
+\texttt{run\_added\_value.py} reproduces main-text Table~3, which applies the same quantities
+to four analyses at the common sample size $n = 167$ under $\tau = 0.25$ and $\tau = 0.10$.
+
+\subsection{Sensitivity analyses for the exact single-arm survival model}\label{supp:survsens}
+
+Table~\ref{tab:threemodels} separates the two differences between the exact model of
+Section~\ref{supp:survival} and the normal working model. It adds an intermediate model that
+keeps the exact exponential likelihood but replaces the gamma mixture prior by a log-normal
+mixture prior with the same log-scale centers and variances. This model uses numerical integration on a
+log-$\lambda$ grid (\texttt{find\_D\_lognormal} in \texttt{survival\_exact.py}).
+
+Table~\ref{tab:baseline} reports the sensitivity of the fixed exact power-calibrated designs
+to the foreign baseline, as discussed in Section~\ref{supp:survival}. Its top part gives the realized type I error rate
+and power when the true local control hazard is $c$ times the assumed baseline. The values of $c$ are the
+$95\%$ limits of a baseline estimated from $d_C = 178$ control events and shifts between regions of $\pm 10\%$ and $\pm 20\%$. Its bottom part gives the conditional design counts when the baseline variance
+$1/d_C$ is propagated on the normal working scale, $\se{}^2(D) = 1/D + 1/d_C$. At $w = 0$, the
+margin of the worked example requires a log-scale variance below $0.0046$. This means more than
+$218$ foreign control events before any local event is counted.
+
+\begin{table}[ht]
+\centering
+\caption{Conditional-criterion event counts for the worked example of Section~\ref{supp:survival}
+under three working models. The first is the gamma mixture prior with the exact exponential likelihood
+(the exact model). The second is a log-normal mixture prior with the exact likelihood. The third is the normal working
+model of the main text on the $-\log\lambda$ scale with $\se{}^2(D) = 1/D$.}
+\label{tab:threemodels}
+\small
+\begin{tabular}{ccccc}
+\toprule
+$\pi$ ($\lambda^{*}$) & $w$ & \shortstack{gamma prior,\\ exact likelihood} & \shortstack{log-normal prior,\\ exact likelihood} & \shortstack{normal\\ working model} \\
+\midrule
+0.50 (0.831) & 0 & 210 & 206 & 219 \\
+ & 0.5 & 110 & 109 & 119 \\
+ & 1 & 100 & 99 & 108 \\
+0.25 (0.911) & 0 & 61 & 58 & 66 \\
+ & 0.5 & 8 & 8 & 10 \\
+ & 1 & 1 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Baseline sensitivity for the exact single-arm survival model (worked example,
+$\pi = 0.5$). Top: realized type I error rate $\alpha$ and power of the fixed exact
+power-calibrated designs ($D = 499 / 382 / 372$ at $w = 0 / 0.5 / 1$). The true local control
+hazard is $c$ times the fixed foreign baseline. The values $c = 0.86$ and $1.16$ are the $95\%$ limits of a
+baseline estimated from $d_C = 178$ control events. Bottom: conditional-criterion event counts
+when the baseline variance $1/d_C$ is propagated on the normal working scale. The column ``fixed'' is
+$d_C = \infty$, the values of Table~\ref{tab:threemodels}.}
+\label{tab:baseline}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lc|ccccccc}
+\toprule
+ & $D$ & $c = 0.80$ & $c = 0.86$ & $c = 0.90$ & $c = 1.00$ & $c = 1.10$ & $c = 1.16$ & $c = 1.20$ \\
+\midrule
+$w = 0$: $\alpha$ & 499 & 0.999 & 0.948 & 0.762 & 0.049 & 0.000 & 0.000 & 0.000 \\
+\phantom{$w = 0$:} power & & 1.000 & 1.000 & 0.999 & 0.800 & 0.098 & 0.007 & 0.000 \\
+$w = 0.5$: $\alpha$ & 382 & 0.998 & 0.936 & 0.767 & 0.090 & 0.001 & 0.000 & 0.000 \\
+\phantom{$w = 0.5$:} power & & 1.000 & 1.000 & 0.998 & 0.801 & 0.154 & 0.020 & 0.003 \\
+$w = 1$: $\alpha$ & 372 & 0.998 & 0.935 & 0.767 & 0.095 & 0.001 & 0.000 & 0.000 \\
+\phantom{$w = 1$:} power & & 1.000 & 1.000 & 0.998 & 0.801 & 0.160 & 0.022 & 0.003 \\
+\midrule
+ & & \multicolumn{7}{c}{required $D$ with $\se{}^2(D) = 1/D + 1/d_C$} \\
+ & & $d_C = 178$ & $d_C = 500$ & $d_C = 1{,}000$ & $d_C = 5{,}000$ & fixed & & \\
+\cmidrule{3-7}
+$w = 0$ & & unattainable & 389 & 281 & 229 & 219 & & \\
+$w = 0.5$ & & 354 & 156 & 135 & 122 & 119 & & \\
+$w = 1$ & & 274 & 138 & 121 & 111 & 108 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{Additional retrospective example: olmesartan medoxomil}\label{supp:olmesartan}
+
+This third example complements the two case studies of main-text Section~4. It uses the same
+common parameters ($\pi = 0.5$, $\eta = 0.95$, $\dv = \delta_a = 0.8\,\delta_1$,
+$\tau = 0.25\,\delta_1$, $\alpha_{\max} = 0.075$). The foreign evidence is the
+placebo-controlled US dose-ranging study of Neutel et al.\ \citep{sup-neutel}. In that study, the
+20~mg dose reduced 24-hour ambulatory systolic blood pressure (SBP) by a placebo-adjusted
+$\delta_1 = 16.5$~mmHg (Table~\ref{tab:olmeinputs}). The value $\se{1}^2 = 9.4$ approximates the squared two-arm
+standard error of the reported contrast from $\approx 48$ patients per arm. The margin is
+$\dstar = 8.25$~mmHg and the design value $\dv = 13.2$~mmHg. Without borrowing, the power-calibrated sample size is $115$
+per arm ($\alpha = 0.049$). Unbudgeted borrowing with $w = 0.5$
+cuts the sample size to $77$ but raises the type I error rate to $0.114$. The budgeted design
+(Figure~\ref{fig:olmesartan}) has $w^{*} = 0.16$ and $n = 96$ per arm at $\alpha = 0.075$. This is a
+$17\%$ saving, paid for by an agreed inflation from $0.049$ to $0.075$. The size $96$ is the
+level-$0.075$ frequentist sample size at the assumed local effect ($95.6$; main-text Remark~2), and the
+informative component is worth $17$ patients per arm (Table~\ref{tab:ess}). Table~\ref{tab:verify} gives the simulated
+operating characteristics of this design, and Figure~\ref{fig:condcurves}C its
+conditional-criterion curve. We could not confirm a per-arm
+enrollment figure for the Japanese olmesartan program, so we draw no external comparison.
+Script \texttt{run\_case\_figures.py} reproduces main-text Figure~3,
+Figures~\ref{fig:condcurves}, \ref{fig:olmesartan}, and~\ref{fig:sorafenib}, and the numbers
+quoted for all four examples.
+
+\begin{table}[!htb]
+\centering
+\caption{Inputs for the olmesartan example, in the format of main-text Table~5. Values marked
+$\dagger$ are our assumptions. All others are taken or computed from the cited publication.}
+\label{tab:olmeinputs}
+\small
+\begin{tabular}{ll}
+\toprule
+Foreign trial & Neutel et al.\ \citep{sup-neutel}: US dose-ranging, 334 patients, 7 arms, 8 weeks \\
+Foreign contrast & 20~mg once daily vs.\ placebo; $\approx 48$ per arm ($334/7$)$^{\dagger}$ \\
+Endpoint, time point & 24-h ambulatory SBP change, week 8 \\
+$\delta_1$ (reported) & 16.5~mmHg placebo-adjusted \\
+$\sigma$ & 15~mmHg$^{\dagger}$ \\
+$\se{1}^2$ & $2\sigma^2/48 = 9.4$ \\
+$\tau = 0.25\,\delta_1$; $v_g$ & 4.1; 26.4 \\
+$\dstar = 0.5\,\delta_1$; $\dv = 0.8\,\delta_1$ & 8.25; 13.2~mmHg \\
+$\delta_v$; $v_f$ & 0; $10\sigma^2 = 2{,}250$ \\
+Local $\se{2}^2$ & $2\sigma^2/n$ ($1{:}1$) \\
+Local study (context only) & none verifiable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.5\textwidth]{Casestudy_olmesartan.png}
+\caption{Olmesartan example: power-calibrated sample size (main-text Eq.~11; $80\%$ power at
+$\delta_a = \dv$, $\eta = 0.95$) against the prior weight $w$. The diamond marks the budgeted design ($\alpha_{\max} = 0.075$).}
+\label{fig:olmesartan}
+\end{figure}
+
+\section{Additional retrospective example: sorafenib}\label{supp:sorafenib}
+
+This example uses the same common parameters and shows the design when the foreign effect is
+modest. The foreign evidence is the global SHARP trial of Llovet et al.\ \citep{sup-llovet} in
+advanced hepatocellular carcinoma. It reported overall-survival $\mathrm{HR} = 0.69$ ($95\%$ confidence interval (CI)
+$0.55$--$0.87$). On the working scale, this gives $\delta_1 = 0.371$, the margin $\dstar = 0.186$
+($\mathrm{HR} \approx 0.83$), and the design value $\dv = 0.297$ (Table~\ref{tab:sorainputs}). With the $2{:}1$ randomization of the local trial, $\se{2}^2 \approx 4.5/d$ for $d$ total events.
+A prospective demonstration of consistency at this margin is out of reach at the scale of a local study. The
+power-calibrated design needs $2{,}247$ events without borrowing and still $1{,}890$ at the
+budgeted $w^{*} = 0.14$ (Figure~\ref{fig:sorafenib}). This is an order of magnitude beyond the Asia-Pacific trial of Cheng et al.\ \citep{sup-cheng}, with $226$ patients and roughly $180$
+events implied by its CI. The curve levels off near $1{,}683$ events as
+$w \to 1$ (type I error rate $0.095$), so no weight brings the design to that scale.
+
+The reason is the size of the foreign effect. The design value and the margin are $0.3\,\delta_1$ apart. Without borrowing, the design therefore needs about
+$4.5\,(z_{0.95} + z_{0.80})^2/(0.3\,\delta_1)^2 \approx 309/\delta_1^2$ events under $2{:}1$
+allocation. This is about $2{,}250$ events
+for $\mathrm{HR} = 0.69$, against about $130$ for the lenvatinib example of the main text
+($\mathrm{HR} = 0.21$). A superiority test with the same error rates at $\delta_1$ needs
+$1/0.3^2 \approx 11$ times fewer, about $200$ events here, which is the scale of the local trial.
+
+At the information level of the local trial, the operating characteristics of the rule are modest. At
+$w^{*}$, the power is $0.46$ at the observed effect and the type I error rate $0.088$. What follows therefore illustrates
+how borrowing changes the posterior and is not a feasibility claim. At the observed
+Asia-Pacific estimate ($\mathrm{HR} = 0.68$, $0.50$--$0.93$), borrowing at the inherited weight
+$w^{*} = 0.14$ raises the posterior probability of consistency from $0.896$ (standalone) to
+$0.942$. The evidence is stronger but still short of $\eta = 0.95$, so the decision is unchanged.
+Re-imposing $\alpha \le 0.075$ at the $180$-event information level limits the weight to
+$w = 0.079$ ($0.933$). The unbudgeted $w = 0.5$ would cross the threshold ($0.958$), but it
+exceeds any admissible weight and is reported for reference only. The budgeted sample size $1{,}890$ is
+the level-$0.075$ frequentist sample size at the assumed local effect ($1{,}889.7$; main-text Remark~2),
+and the informative component is worth $202$ events (Table~\ref{tab:ess}). Table~\ref{tab:verify} gives the simulated
+operating characteristics of the design, and Figure~\ref{fig:condcurves}D its
+conditional-criterion curve.
+
+\begin{table}[!htb]
+\centering
+\caption{Inputs for the sorafenib example, in the format of main-text Table~5. All values are
+taken or computed from the cited publications. The value $\se{1}$ is recovered from the reported
+confidence interval, and $\delta_1 = -\log 0.69$ is carried at full precision in all
+calculations.}
+\label{tab:sorainputs}
+\small
+\begin{tabular}{lp{10.2cm}}
+\toprule
+Foreign trial and contrast & Llovet et al.\ \citep{sup-llovet} (SHARP): global, 602 randomized ($\approx 301$ per arm); sorafenib vs.\ placebo, 321 deaths at analysis \\
+Endpoint & overall survival \\
+$\delta_1$ (reported) & $\mathrm{HR} = 0.69$ ($95\%$ CI 0.55--0.87); $\delta_1 = -\log 0.69 = 0.371$ \\
+$\se{1}^2$ & $\{\log(0.87/0.55)/3.92\}^2 = 0.0137$ \\
+$\tau = 0.25\,\delta_1$; $v_g$ & 0.093; 0.0223 \\
+$\dstar = 0.5\,\delta_1$; $\dv = 0.8\,\delta_1$ & 0.186 ($\mathrm{HR} \approx 0.83$); 0.297 \\
+$\delta_v$; $v_f$ & 0; 10 \\
+Local $\se{2}^2$ & $4.5/d$ ($2{:}1$) \\
+Local study (context only) & Cheng et al.\ \citep{sup-cheng}: 226 patients ($2{:}1$), $\mathrm{HR} = 0.68$ (0.50--0.93), $\approx 180$ events \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.58\textwidth]{Casestudy_sorafenib.png}
+\caption{Sorafenib example: power-calibrated number of events (main-text Eq.~11; $80\%$ power
+at $\delta_a = \dv$, $\eta = 0.95$) against the prior weight $w$ over its whole range. The
+diamond marks the budgeted design ($\alpha_{\max} = 0.075$), and the dashed line marks
+the events implied by the actual local trial.}
+\label{fig:sorafenib}
+\end{figure}
+
+\clearpage
+\bibliographystyle{unsrtnat}
+\begin{thebibliography}{9}
+\bibitem{sup-schmidli} Schmidli, H., Gsteiger, S., Roychoudhury, S., O'Hagan, A., Spiegelhalter, D., Neuenschwander, B. (2014). Robust meta-analytic-predictive priors in clinical trials with historical control information. \emph{Biometrics} 70(4), 1023--1032.
+\bibitem{sup-whitehead} Whitehead, J., Vald\'es-M\'arquez, E., Johnson, P., Graham, G. (2008). Bayesian sample size for exploratory clinical trials incorporating historical data. \emph{Statistics in Medicine} 27(13), 2307--2327.
+\bibitem{sup-shaked} Shaked, M., Shanthikumar, J.G. (2007). \emph{Stochastic Orders}. Springer, New York.
+\bibitem{sup-neutel} Neutel, J.M., et al. (2002). Antihypertensive efficacy of olmesartan medoxomil, a new angiotensin II receptor antagonist, as assessed by ambulatory blood pressure measurements. \emph{Journal of Clinical Hypertension (Greenwich)} 4(5), 325--331.
+\bibitem{sup-llovet} Llovet, J.M., Ricci, S., Mazzaferro, V., et al. (2008). Sorafenib in advanced hepatocellular carcinoma. \emph{New England Journal of Medicine} 359(4), 378--390.
+\bibitem{sup-cheng} Cheng, A.-L., Kang, Y.-K., Chen, Z., et al. (2009). Efficacy and safety of sorafenib in patients in the Asia-Pacific region with advanced hepatocellular carcinoma: a phase III randomised, double-blind, placebo-controlled trial. \emph{The Lancet Oncology} 10(1), 25--34.
+\end{thebibliography}
+
+\end{document}

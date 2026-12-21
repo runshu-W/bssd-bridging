@@ -1,0 +1,72 @@
+monotonicity in delta_hat verified for all weights x n in {5,20,50,200,1000}
+
+=== main-text Table 2: power-calibrated designs (80% power at delta1) ===
+w= 0.0: n_pow= 199  alpha=0.050  PPoS=0.616
+w=0.25: n_pow= 171  alpha=0.071  PPoS=0.623
+w= 0.5: n_pow= 165  alpha=0.077  PPoS=0.625
+w=0.75: n_pow= 162  alpha=0.080  PPoS=0.626
+w= 1.0: n_pow= 161  alpha=0.081  PPoS=0.627
+  [joint_budget] feasibility transitions on grid: 1
+joint budget alpha_max=0.075: w*=0.390  n=167  alpha=0.075
+  [joint_budget] feasibility transitions on grid: 0
+joint budget alpha_max=0.1: w*=1.000  n=161  alpha=0.081
+
+grid stability of w* (alpha_max=0.075):
+  grid= 101: w*=0.3896  n=167
+  grid= 201: w*=0.3896  n=167
+  grid= 401: w*=0.3896  n=167
+
+=== Supp. Table S2: conditional criterion (exploratory) ===
+dv=0.35 eta=0.85 | n: [217, 109, 90] | alpha: [0.149, 0.231, 0.251]
+dv=0.35 eta=0.90 | n: [330, 226, 211] | alpha: [0.1, 0.144, 0.152]
+dv=0.35 eta=0.95 | n: [543, 440, 427] | alpha: [0.05, 0.069, 0.072]
+dv=0.50 eta=0.85 | n: [35, 13, 7] | alpha: [0.148, 0.267, 0.323]
+dv=0.50 eta=0.90 | n: [54, 30, 25] | alpha: [0.099, 0.17, 0.189]
+dv=0.50 eta=0.95 | n: [88, 63, 59] | alpha: [0.049, 0.081, 0.087]
+dv=0.65 eta=0.85 | n: [14, 6, 4] | alpha: [0.146, 0.247, 0.318]
+dv=0.65 eta=0.90 | n: [21, 13, 11] | alpha: [0.098, 0.156, 0.176]
+dv=0.65 eta=0.95 | n: [35, 27, 25] | alpha: [0.049, 0.074, 0.079]
+
+=== Supp. Table S3: power at delta1 and PPoS (conditional grid) ===
+dv=0.35 eta=0.85 | power@d1: [0.94, 0.87, 0.84] | PPoS: [0.7, 0.69, 0.69]
+dv=0.35 eta=0.90 | power@d1: [0.97, 0.94, 0.94] | PPoS: [0.7, 0.7, 0.7]
+dv=0.35 eta=0.95 | power@d1: [0.99, 0.99, 0.99] | PPoS: [0.71, 0.71, 0.71]
+dv=0.50 eta=0.85 | power@d1: [0.5, 0.51, 0.5] | PPoS: [0.5, 0.51, 0.5]
+dv=0.50 eta=0.90 | power@d1: [0.5, 0.51, 0.5] | PPoS: [0.5, 0.5, 0.5]
+dv=0.50 eta=0.95 | power@d1: [0.5, 0.5, 0.5] | PPoS: [0.5, 0.5, 0.5]
+dv=0.65 eta=0.85 | power@d1: [0.35, 0.4, 0.45] | PPoS: [0.37, 0.41, 0.46]
+dv=0.65 eta=0.90 | power@d1: [0.31, 0.36, 0.37] | PPoS: [0.36, 0.38, 0.39]
+dv=0.65 eta=0.95 | power@d1: [0.27, 0.3, 0.3] | PPoS: [0.34, 0.35, 0.35]
+
+=== Supp. Table S5: conditional detail (dv=0.50, eta=0.95) ===
+w= 0.0: n= 88  boundary=0.4988  alpha=0.049  pow@d1=0.503  PPoS=0.502
+w=0.25: n= 68  boundary=0.4985  alpha=0.074  pow@d1=0.504  PPoS=0.502
+w= 0.5: n= 63  boundary=0.4989  alpha=0.081  pow@d1=0.503  PPoS=0.501
+w=0.75: n= 61  boundary=0.4985  alpha=0.085  pow@d1=0.503  PPoS=0.502
+w= 1.0: n= 59  boundary=0.5000  alpha=0.087  pow@d1=0.500  PPoS=0.500
+
+=== Supp. Table S4: tau sensitivity ===
+tau   v_g    | conditional (dv=.5, eta=.95), w=.5: n, alpha | w=1: n, alpha | power-calibrated w=.5: n, alpha | budgeted (amax=.075): w*, n
+0.00  0.0100 |   8, 0.325 |   2, 1.000 |   35, 0.422 | 0.029, 167
+0.10  0.0200 |  17, 0.236 |   2, 0.774 |   80, 0.231 | 0.043, 167
+0.15  0.0325 |  36, 0.146 |  26, 0.188 |  123, 0.132 | 0.071, 167
+0.25  0.0725 |  63, 0.081 |  59, 0.087 |  165, 0.077 | 0.390, 167
+0.35  0.1325 |  74, 0.065 |  72, 0.068 |  181, 0.063 | 1.000, 178
+0.50  0.2600 |  81, 0.057 |  79, 0.058 |  190, 0.056 | 1.000, 188
+
+=== Supp. Section S3.5: sensitivity to the foreign estimate (95% CI lower bound) ===
+delta1=0.500 (point estimate): margin=0.250  n_pow(w=0.5)=165  joint w*=0.390, n=167
+delta1=0.304 (95% CI lower bound): margin=0.152  n_pow(w=0.5)=502  joint w*=1.000, n=499
+
+=== Supp. Section S1: PPoS under alternative design priors (w = 0.5) ===
+conditional, dv=0.35   n=440: heterogeneity-aware=0.706  optimistic=0.893  full mixture=0.581  pessimistic (0.8 delta1)=0.572  at the margin=0.359
+power-calibrated       n=165: heterogeneity-aware=0.625  optimistic=0.734  full mixture=0.537  pessimistic (0.8 delta1)=0.490  at the margin=0.295
+weakly informative component: Pr(|delta2| > 2 delta1) = 0.752
+
+=== Supp. Section S1.1: tau = 0.25 read as the exchangeable-regions tau_ex ===
+v_g = se1^2 + 2 tau^2 = 0.135: n_pow(w=0.5)=181, alpha=0.063; budgeted w*=1.000, n=178
+
+=== Supp. Section S1.1: budgeted design with the prior weight limited to 0.9 ===
+tau=0.25, alpha_max=0.1: unlimited w*=1.000, n=161; with w <= 0.9: w=0.90, n=161, alpha=0.081
+tau=0.35, alpha_max=0.075: unlimited w*=1.000, n=178; with w <= 0.9: w=0.90, n=178, alpha=0.065
+tau=0.50, alpha_max=0.075: unlimited w*=1.000, n=188; with w <= 0.9: w=0.90, n=188, alpha=0.057

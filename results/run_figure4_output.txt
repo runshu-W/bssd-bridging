@@ -1,0 +1,6 @@
+Supplementary Figure S3 written: figures/pos_compare.png
+proposed at delta1: n=60 -> 0.489, n=170 -> 0.810, n=300 -> 0.945
+proposed at margin: n=60 -> 0.081, n=170 -> 0.077, n=300 -> 0.072
+retention rule at margin: min=0.500, max=0.500
+Local sig at margin: n=10 -> 0.081, n=300 -> 0.865
+retention rule at delta1: n=10 -> 0.712, n=50 -> 0.894
